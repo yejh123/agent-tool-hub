@@ -127,6 +127,8 @@ async def run_pipeline(
 
         all_items = deduplicate(all_items)
         logger.info(f"Items after dedup: {len(all_items)}")
+        # Write-only checkpoint: dedup is cheap and deterministic (no API calls),
+        # so we always re-run it. Saved as an audit artifact for crash recovery.
         checkpoint.save("05_deduped_items", [i.model_dump() for i in all_items])
 
         # 6. Enrich

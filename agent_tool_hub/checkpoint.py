@@ -19,7 +19,12 @@ class PipelineCheckpoint:
         self._ttl_seconds = ttl_hours * 3600
 
     def is_fresh(self, phase: str) -> bool:
-        """Check if a checkpoint exists and is within TTL."""
+        """Check if a checkpoint exists and is within TTL.
+
+        Freshness is TTL-based only. Config/query changes are not tracked;
+        use --no-cache to force a full re-run after modifying queries or
+        extra-repos.txt.
+        """
         phase_path = self._cache_dir / f"{phase}.json"
         if not phase_path.exists():
             return False
