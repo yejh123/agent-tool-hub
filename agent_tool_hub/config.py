@@ -28,10 +28,12 @@ EXTENDED_QUERIES = [
 
 CONTAINER_NAME_PATTERNS = ["skills", "awesome", "plugins", "hooks", "templates"]
 
-KNOWN_CONTAINER_REPOS = frozenset({
-    "anthropics/skills",
-    "modelcontextprotocol/servers",
-})
+KNOWN_CONTAINER_REPOS = frozenset(
+    {
+        "anthropics/skills",
+        "modelcontextprotocol/servers",
+    }
+)
 
 TYPE_RELEVANCE_BONUS: dict[str, float] = {
     "skill": 0.9,
@@ -53,4 +55,3 @@ SCORING_WEIGHTS: dict[str, float] = {
 MAX_PAGES_PER_QUERY = 3
 SEARCH_DELAY_SECONDS = 2
 MAX_CONCURRENT_REQUESTS = 10
-RATE_LIMIT_BUFFER = 100

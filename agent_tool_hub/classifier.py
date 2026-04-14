@@ -1,9 +1,6 @@
 """Container repo detection."""
 
-from agent_tool_hub.config import (
-    CONTAINER_NAME_PATTERNS,
-    KNOWN_CONTAINER_REPOS,
-)
+from agent_tool_hub.config import CONTAINER_NAME_PATTERNS, KNOWN_CONTAINER_REPOS
 
 
 def is_container_repo(full_name: str) -> bool:

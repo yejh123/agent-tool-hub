@@ -13,7 +13,6 @@ import httpx
 from agent_tool_hub.config import (
     MAX_CONCURRENT_REQUESTS,
     MAX_PAGES_PER_QUERY,
-    RATE_LIMIT_BUFFER,
     SEARCH_DELAY_SECONDS,
 )
 
@@ -52,8 +51,10 @@ class GitHubClient:
             "Accept": "application/vnd.github+json",
             "X-GitHub-Api-Version": "2022-11-28",
         }
-        self._rate_remaining: int | None = None
-        self._rate_reset: float | None = None
+        self._core_remaining: int | None = None
+        self._core_reset: float | None = None
+        self._search_remaining: int | None = None
+        self._search_reset: float | None = None
         self._semaphore = asyncio.Semaphore(MAX_CONCURRENT_REQUESTS)
 
     def build_search_url(self, query: str, page: int = 1) -> str:
@@ -82,26 +83,43 @@ class GitHubClient:
             "owner_type": raw["owner"]["type"],
         }
 
-    async def _check_rate_limit(self) -> None:
+    async def _check_rate_limit(self, *, is_search: bool = False) -> None:
         """Sleep if we're close to the rate limit."""
-        if self._rate_remaining is not None and self._rate_remaining < RATE_LIMIT_BUFFER:
-            wait = max(0, (self._rate_reset or 0) - time.time()) + 1
-            logger.warning(f"Rate limit low ({self._rate_remaining}), sleeping {wait:.0f}s")
+        if is_search:
+            remaining = self._search_remaining
+            reset = self._search_reset
+            buffer = 2
+        else:
+            remaining = self._core_remaining
+            reset = self._core_reset
+            buffer = 50
+        if remaining is not None and remaining < buffer:
+            wait = max(0, (reset or 0) - time.time()) + 1
+            logger.warning(f"Rate limit low ({remaining}), sleeping {wait:.0f}s")
             await asyncio.sleep(wait)
 
     def _update_rate_limit(self, response: httpx.Response) -> None:
         """Update rate limit tracking from response headers."""
         remaining = response.headers.get("X-RateLimit-Remaining")
         reset = response.headers.get("X-RateLimit-Reset")
+        resource = response.headers.get("X-RateLimit-Resource", "core")
         if remaining is not None:
-            self._rate_remaining = int(remaining)
+            if resource == "search":
+                self._search_remaining = int(remaining)
+            else:
+                self._core_remaining = int(remaining)
         if reset is not None:
-            self._rate_reset = float(reset)
+            if resource == "search":
+                self._search_reset = float(reset)
+            else:
+                self._core_reset = float(reset)
 
-    async def get(self, url: str, *, client: httpx.AsyncClient) -> httpx.Response | None:
+    async def get(
+        self, url: str, *, client: httpx.AsyncClient, is_search: bool = False
+    ) -> httpx.Response | None:
         """Make a rate-limited GET request. Returns None on 404."""
         async with self._semaphore:
-            await self._check_rate_limit()
+            await self._check_rate_limit(is_search=is_search)
             try:
                 response = await client.get(url, headers=self.headers, timeout=15.0)
                 self._update_rate_limit(response)
@@ -109,7 +127,7 @@ class GitHubClient:
                     return None
                 if response.status_code == 403:
                     logger.warning(f"403 Forbidden: {url}")
-                    await self._check_rate_limit()
+                    await self._check_rate_limit(is_search=is_search)
                     return None
                 response.raise_for_status()
                 return response
@@ -122,7 +140,7 @@ class GitHubClient:
         all_repos = []
         for page in range(1, MAX_PAGES_PER_QUERY + 1):
             url = self.build_search_url(query=query, page=page)
-            response = await self.get(url, client=client)
+            response = await self.get(url, client=client, is_search=True)
             if response is None:
                 break
             data = response.json()

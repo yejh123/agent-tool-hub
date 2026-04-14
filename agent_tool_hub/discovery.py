@@ -7,11 +7,7 @@ import re
 import httpx
 
 from agent_tool_hub.classifier import is_container_repo
-from agent_tool_hub.config import (
-    CORE_QUERIES,
-    EXTENDED_QUERIES,
-    SEARCH_DELAY_SECONDS,
-)
+from agent_tool_hub.config import CORE_QUERIES, EXTENDED_QUERIES, SEARCH_DELAY_SECONDS
 from agent_tool_hub.github_client import GitHubClient
 from agent_tool_hub.models import ItemType, ToolItem
 
@@ -34,9 +30,7 @@ def is_awesome_repo(repo_name: str) -> bool:
 
 NON_OWNER_SEGMENTS = frozenset({"orgs", "sponsors", "marketplace", "apps", "topics", "explore"})
 
-NON_REPO_SEGMENTS = frozenset(
-    {"issues", "pulls", "blob", "tree", "wiki", "releases", "actions"}
-)
+NON_REPO_SEGMENTS = frozenset({"issues", "pulls", "blob", "tree", "wiki", "releases", "actions"})
 
 
 def extract_github_repos_from_readme(readme_text: str) -> list[str]:
@@ -60,10 +54,7 @@ def extract_github_repos_from_readme(readme_text: str) -> list[str]:
 
 
 def extract_items_from_tree(
-    tree: list[dict],
-    repo_full_name: str,
-    repo_html_url: str,
-    default_branch: str = "main",
+    tree: list[dict], repo_full_name: str, repo_html_url: str, default_branch: str = "main"
 ) -> list[ToolItem]:
     """Extract in-repo items (skills, hooks, commands, agents) from a Git tree."""
     found_skills: set[str] = set()
@@ -145,11 +136,7 @@ def _repo_to_item(repo: dict) -> ToolItem:
     )
 
 
-async def discover_repos(
-    gh: GitHubClient,
-    *,
-    client: httpx.AsyncClient,
-) -> list[dict]:
+async def discover_repos(gh: GitHubClient, *, client: httpx.AsyncClient) -> list[dict]:
     """Run all search queries and collect unique repos."""
     all_queries = CORE_QUERIES + EXTENDED_QUERIES
     seen: dict[str, dict] = {}
@@ -216,11 +203,7 @@ def load_extra_repos(path: str = "extra-repos.txt") -> list[str]:
 
 
 async def discover_extra_repos(
-    gh: GitHubClient,
-    extra_names: list[str],
-    known: set[str],
-    *,
-    client: httpx.AsyncClient,
+    gh: GitHubClient, extra_names: list[str], known: set[str], *, client: httpx.AsyncClient
 ) -> list[dict]:
     """Fetch metadata for community-contributed repos not already known."""
     new_repos = []
@@ -234,10 +217,7 @@ async def discover_extra_repos(
 
 
 async def scan_container_repos(
-    gh: GitHubClient,
-    repos: list[dict],
-    *,
-    client: httpx.AsyncClient,
+    gh: GitHubClient, repos: list[dict], *, client: httpx.AsyncClient
 ) -> list[ToolItem]:
     """Scan container repos' trees to extract in-repo items."""
     container_repos = [r for r in repos if is_container_repo(r["full_name"])]
