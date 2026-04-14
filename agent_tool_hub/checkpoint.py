@@ -41,7 +41,7 @@ class PipelineCheckpoint:
         """Load cached data for a phase."""
         phase_path = self._cache_dir / f"{phase}.json"
         logger.info(f"Loading checkpoint: {phase}")
-        return json.loads(phase_path.read_text())
+        return json.loads(phase_path.read_text(encoding="utf-8"))
 
     def save(self, phase: str, data: Any) -> None:
         """Save data for a phase with timestamp."""
@@ -73,7 +73,7 @@ class PipelineCheckpoint:
         if not phase_path.exists():
             return {}
         try:
-            data = json.loads(phase_path.read_text())
+            data = json.loads(phase_path.read_text(encoding="utf-8"))
         except json.JSONDecodeError:
             logger.warning(f"Corrupt partial checkpoint for {phase}, starting fresh")
             return {}
@@ -93,13 +93,13 @@ class PipelineCheckpoint:
         metadata_path = self._cache_dir / "metadata.json"
         if not metadata_path.exists():
             return {}
-        return json.loads(metadata_path.read_text())
+        return json.loads(metadata_path.read_text(encoding="utf-8"))
 
     def _atomic_write(self, path: Path, content: str) -> None:
         """Write content atomically via tmp file + rename."""
         self._cache_dir.mkdir(parents=True, exist_ok=True)
         tmp_path = path.with_suffix(".tmp")
-        tmp_path.write_text(content)
+        tmp_path.write_text(content, encoding="utf-8")
         tmp_path.rename(path)
 
     def _update_metadata(self, phase: str, complete: bool = True) -> None:

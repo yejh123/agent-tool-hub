@@ -69,7 +69,7 @@ def test_save_uses_atomic_write(checkpoint, cache_dir):
     """Verify save writes via tmp file (no .tmp left behind)."""
     checkpoint.save(phase="test_phase", data=["hello"])
     # The .tmp file should not exist after a successful save
-    tmp_path = cache_dir / "test_phase.json.tmp"
+    tmp_path = cache_dir / "test_phase.tmp"
     assert not tmp_path.exists()
     # But the .json file should exist and be valid
     phase_path = cache_dir / "test_phase.json"
@@ -81,7 +81,7 @@ def test_save_uses_atomic_write(checkpoint, cache_dir):
 def test_cleanup_stale_tmp_files(checkpoint, cache_dir):
     """Verify stale .tmp files are removed on cleanup."""
     cache_dir.mkdir(parents=True, exist_ok=True)
-    stale_tmp = cache_dir / "partial.json.tmp"
+    stale_tmp = cache_dir / "partial.tmp"
     stale_tmp.write_text('{"incomplete": true}')
     assert stale_tmp.exists()
 
