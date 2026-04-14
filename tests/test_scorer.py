@@ -2,22 +2,32 @@ from agent_tool_hub.models import ItemType, ToolItem
 from agent_tool_hub.scorer import score_items
 
 
-def _make_item(**overrides) -> ToolItem:
-    defaults = {
-        "item_id": "test:owner/repo:name",
-        "item_type": ItemType.SKILL,
-        "name": "test",
-        "description": "A well-described test tool for agent automation",
-        "author": "owner",
-        "source_url": "https://github.com/owner/repo",
-        "repo_full_name": "owner/repo",
-        "stars": 100,
-        "forks": 10,
-        "updated_at": "2026-04-12T00:00:00Z",
-        "license": "MIT",
-    }
-    defaults.update(overrides)
-    return ToolItem(**defaults)
+def _make_item(
+    item_id: str = "test:owner/repo:name",
+    item_type: ItemType = ItemType.SKILL,
+    name: str = "test",
+    description: str = "A well-described test tool for agent automation",
+    stars: int = 100,
+    forks: int = 10,
+    updated_at: str | None = "2026-04-12T00:00:00Z",
+    license: str | None = "MIT",
+    author_followers: int = 0,
+) -> ToolItem:
+    """Create a ToolItem with sensible defaults for scorer tests."""
+    return ToolItem(
+        item_id=item_id,
+        item_type=item_type,
+        name=name,
+        description=description,
+        author="owner",
+        source_url="https://github.com/owner/repo",
+        repo_full_name="owner/repo",
+        stars=stars,
+        forks=forks,
+        updated_at=updated_at,
+        license=license,
+        author_followers=author_followers,
+    )
 
 
 def test_score_items_populates_quality_score():
