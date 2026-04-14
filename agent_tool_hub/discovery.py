@@ -6,8 +6,9 @@ import re
 import httpx
 from tqdm import tqdm
 
+from agent_tool_hub.checkpoint import PipelineCheckpoint
 from agent_tool_hub.classifier import is_container_repo
-from agent_tool_hub.config import CORE_QUERIES, EXTENDED_QUERIES, SEARCH_DELAY_SECONDS
+from agent_tool_hub.config import BATCH_SIZE, CORE_QUERIES, EXTENDED_QUERIES, SEARCH_DELAY_SECONDS
 from agent_tool_hub.github_client import GitHubClient
 from agent_tool_hub.models import ItemType, ToolItem
 from agent_tool_hub.utils import gather_batched, get_logger
@@ -165,23 +166,49 @@ async def discover_repos(
 
 
 async def discover_from_awesome(
-    gh: GitHubClient, repos: list[dict], client: httpx.AsyncClient, verbose: bool = False
+    gh: GitHubClient,
+    repos: list[dict],
+    client: httpx.AsyncClient,
+    verbose: bool = False,
+    checkpoint: PipelineCheckpoint | None = None,
 ) -> list[dict]:
     """Parse awesome repos' READMEs to discover additional repos."""
     awesome_repos = [r for r in repos if is_awesome_repo(r["name"])]
     logger.info(f"Found {len(awesome_repos)} awesome repos to parse")
 
-    extra_full_names: set[str] = set()
     known_full_names = {r["full_name"] for r in repos}
 
-    # Fetch all READMEs concurrently
-    readme_coros = [
-        gh.fetch_readme(repo["full_name"], client=client) for repo in awesome_repos
-    ]
-    readmes = await gather_batched(readme_coros)
-    logger.info(f"Fetched {len(readmes)} awesome READMEs")
+    # Sub-phase A: Fetch all READMEs with incremental checkpointing
+    partial_readmes: dict[str, str | None] = {}
+    if checkpoint:
+        partial_readmes = checkpoint.load_partial("02a_awesome_readmes")
 
-    for readme in readmes:
+    readme_keys = [repo["full_name"] for repo in awesome_repos]
+    keys_to_fetch = [k for k in readme_keys if k not in partial_readmes]
+    logger.info(
+        f"Fetching {len(keys_to_fetch)} READMEs "
+        f"({len(partial_readmes)} already cached)"
+    )
+
+    for batch_start in range(0, len(keys_to_fetch), BATCH_SIZE):
+        batch_keys = keys_to_fetch[batch_start:batch_start + BATCH_SIZE]
+        batch_coros = [gh.fetch_readme(key, client=client) for key in batch_keys]
+        results = await asyncio.gather(*batch_coros, return_exceptions=True)
+        for key, result in zip(batch_keys, results):
+            if isinstance(result, Exception):
+                logger.warning(f"Failed to fetch README for {key}: {result}")
+                partial_readmes[key] = None
+            else:
+                partial_readmes[key] = result
+        if checkpoint:
+            checkpoint.save_partial("02a_awesome_readmes", partial_readmes)
+
+    if checkpoint:
+        checkpoint.save("02a_awesome_readmes", partial_readmes)
+
+    # Extract repo names from READMEs
+    extra_full_names: set[str] = set()
+    for readme in partial_readmes.values():
         if readme is None:
             continue
         linked = extract_github_repos_from_readme(readme)
@@ -191,13 +218,37 @@ async def discover_from_awesome(
 
     logger.info(f"Awesome repos yielded {len(extra_full_names)} new repos")
 
-    # Fetch all discovered repo metadata concurrently
-    repo_coros = [
-        gh.fetch_repo(full_name, client=client) for full_name in extra_full_names
-    ]
-    fetched_repos = await gather_batched(repo_coros)
+    # Sub-phase B: Fetch repo metadata with incremental checkpointing
+    # Sort for deterministic ordering (sets have non-deterministic iteration)
+    sorted_extra_names = sorted(extra_full_names)
 
-    return [r for r in fetched_repos if r is not None]
+    partial_repos: dict[str, dict | None] = {}
+    if checkpoint:
+        partial_repos = checkpoint.load_partial("02b_awesome_repos")
+
+    names_to_fetch = [n for n in sorted_extra_names if n not in partial_repos]
+    logger.info(
+        f"Fetching {len(names_to_fetch)} repo metadata "
+        f"({len(partial_repos)} already cached)"
+    )
+
+    for batch_start in range(0, len(names_to_fetch), BATCH_SIZE):
+        batch_keys = names_to_fetch[batch_start:batch_start + BATCH_SIZE]
+        batch_coros = [gh.fetch_repo(key, client=client) for key in batch_keys]
+        results = await asyncio.gather(*batch_coros, return_exceptions=True)
+        for key, result in zip(batch_keys, results):
+            if isinstance(result, Exception):
+                logger.warning(f"Failed to fetch repo {key}: {result}")
+                partial_repos[key] = None
+            else:
+                partial_repos[key] = result
+        if checkpoint:
+            checkpoint.save_partial("02b_awesome_repos", partial_repos)
+
+    if checkpoint:
+        checkpoint.save("02b_awesome_repos", partial_repos)
+
+    return [r for r in partial_repos.values() if r is not None]
 
 
 def load_extra_repos(path: str = "extra-repos.txt") -> list[str]:
@@ -226,9 +277,7 @@ async def discover_extra_repos(
     names_to_fetch = [n for n in extra_names if n not in known]
     if not names_to_fetch:
         return []
-    repo_coros = [
-        gh.fetch_repo(full_name, client=client) for full_name in names_to_fetch
-    ]
+    repo_coros = [gh.fetch_repo(full_name, client=client) for full_name in names_to_fetch]
     fetched_repos = await gather_batched(repo_coros)
     return [r for r in fetched_repos if r is not None]
 
@@ -241,9 +290,7 @@ async def scan_container_repos(
     logger.info(f"Scanning {len(container_repos)} container repos")
 
     # Fetch all trees concurrently, preserving order for zip
-    tree_coros = [
-        gh.fetch_tree(repo["full_name"], client=client) for repo in container_repos
-    ]
+    tree_coros = [gh.fetch_tree(repo["full_name"], client=client) for repo in container_repos]
     trees = await asyncio.gather(*tree_coros, return_exceptions=True)
 
     all_items: list[ToolItem] = []
