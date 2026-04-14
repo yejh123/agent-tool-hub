@@ -4,6 +4,7 @@ import asyncio
 import re
 
 import httpx
+from tqdm import tqdm
 
 from agent_tool_hub.classifier import is_container_repo
 from agent_tool_hub.config import CORE_QUERIES, EXTENDED_QUERIES, SEARCH_DELAY_SECONDS
@@ -142,12 +143,14 @@ def _repo_to_item(repo: dict) -> ToolItem:
     )
 
 
-async def discover_repos(gh: GitHubClient, *, client: httpx.AsyncClient) -> list[dict]:
+async def discover_repos(
+    gh: GitHubClient, *, client: httpx.AsyncClient, verbose: bool = False,
+) -> list[dict]:
     """Run all search queries and collect unique repos."""
     all_queries = CORE_QUERIES + EXTENDED_QUERIES
     seen: dict[str, dict] = {}
 
-    for query in all_queries:
+    for query in tqdm(all_queries, desc="Searching GitHub", disable=verbose):
         logger.info(f"Searching: {query}")
         repos = await gh.search_repos(query, client=client)
         for repo in repos:
@@ -165,6 +168,7 @@ async def discover_from_awesome(
     repos: list[dict],
     *,
     client: httpx.AsyncClient,
+    verbose: bool = False,
 ) -> list[dict]:
     """Parse awesome repos' READMEs to discover additional repos."""
     awesome_repos = [r for r in repos if is_awesome_repo(r["name"])]
@@ -173,7 +177,7 @@ async def discover_from_awesome(
     extra_full_names: set[str] = set()
     known_full_names = {r["full_name"] for r in repos}
 
-    for repo in awesome_repos:
+    for repo in tqdm(awesome_repos, desc="Parsing awesome repos", disable=verbose):
         readme = await gh.fetch_readme(repo["full_name"], client=client)
         if readme is None:
             continue
@@ -185,7 +189,7 @@ async def discover_from_awesome(
     logger.info(f"Awesome repos yielded {len(extra_full_names)} new repos")
 
     extra_repos = []
-    for full_name in extra_full_names:
+    for full_name in tqdm(extra_full_names, desc="Fetching awesome discoveries", disable=verbose):
         fetched = await gh.fetch_repo(full_name, client=client)
         if fetched is not None:
             extra_repos.append(fetched)
@@ -209,13 +213,17 @@ def load_extra_repos(path: str = "extra-repos.txt") -> list[str]:
 
 
 async def discover_extra_repos(
-    gh: GitHubClient, extra_names: list[str], known: set[str], *, client: httpx.AsyncClient
+    gh: GitHubClient,
+    extra_names: list[str],
+    known: set[str],
+    *,
+    client: httpx.AsyncClient,
+    verbose: bool = False,
 ) -> list[dict]:
     """Fetch metadata for community-contributed repos not already known."""
     new_repos = []
-    for full_name in extra_names:
-        if full_name in known:
-            continue
+    names_to_fetch = [n for n in extra_names if n not in known]
+    for full_name in tqdm(names_to_fetch, desc="Fetching extra repos", disable=verbose):
         fetched = await gh.fetch_repo(full_name, client=client)
         if fetched is not None:
             new_repos.append(fetched)
@@ -223,14 +231,18 @@ async def discover_extra_repos(
 
 
 async def scan_container_repos(
-    gh: GitHubClient, repos: list[dict], *, client: httpx.AsyncClient
+    gh: GitHubClient,
+    repos: list[dict],
+    *,
+    client: httpx.AsyncClient,
+    verbose: bool = False,
 ) -> list[ToolItem]:
     """Scan container repos' trees to extract in-repo items."""
     container_repos = [r for r in repos if is_container_repo(r["full_name"])]
     logger.info(f"Scanning {len(container_repos)} container repos")
 
     all_items: list[ToolItem] = []
-    for repo in container_repos:
+    for repo in tqdm(container_repos, desc="Scanning containers", disable=verbose):
         tree = await gh.fetch_tree(repo["full_name"], client=client)
         if tree is None:
             continue
@@ -239,7 +251,6 @@ async def scan_container_repos(
             repo_full_name=repo["full_name"],
             repo_html_url=repo["html_url"],
         )
-        # Inherit repo metadata into items
         for item in items:
             item.stars = repo["stars"]
             item.forks = repo["forks"]

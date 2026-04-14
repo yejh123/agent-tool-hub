@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import httpx
+from tqdm import tqdm
 
 from agent_tool_hub.checkpoint import PipelineCheckpoint
 from agent_tool_hub.dedup import deduplicate
@@ -32,26 +33,30 @@ async def _enrich_items(
     items: list[ToolItem],
     *,
     client: httpx.AsyncClient,
+    verbose: bool = False,
 ) -> list[ToolItem]:
     """Enrich items with contributor count and author followers."""
-    # Group by repo to avoid duplicate API calls
     repo_items: dict[str, list[ToolItem]] = {}
     for item in items:
         repo_items.setdefault(item.repo_full_name, []).append(item)
 
-    # Fetch contributors per repo
-    for full_name, repo_group in repo_items.items():
+    for full_name, repo_group in tqdm(
+        repo_items.items(), desc="Enriching repos", disable=verbose,
+    ):
         count = await gh.fetch_contributors_count(full_name, client=client)
         for item in repo_group:
             item.contributors_count = count
 
-    # Fetch author followers (dedup by owner)
     seen_owners: dict[str, int] = {}
+    unique_owners = list(dict.fromkeys(
+        item.repo_full_name.split("/")[0] for item in items
+    ))
+    for owner in tqdm(unique_owners, desc="Enriching authors", disable=verbose):
+        user = await gh.fetch_user(owner, client=client)
+        seen_owners[owner] = user["followers"] if user else 0
+
     for item in items:
         owner = item.repo_full_name.split("/")[0]
-        if owner not in seen_owners:
-            user = await gh.fetch_user(owner, client=client)
-            seen_owners[owner] = user["followers"] if user else 0
         item.author_followers = seen_owners[owner]
 
     return items
@@ -80,14 +85,14 @@ async def run_pipeline(
         if checkpoint.is_fresh("01_search_repos"):
             repos = checkpoint.load("01_search_repos")
         else:
-            repos = await discover_repos(gh, client=client)
+            repos = await discover_repos(gh, client=client, verbose=verbose)
             checkpoint.save("01_search_repos", repos)
 
         # 2. Parse awesome repos for additional candidates
         if checkpoint.is_fresh("02_awesome_repos"):
             awesome_repos = checkpoint.load("02_awesome_repos")
         else:
-            awesome_repos = await discover_from_awesome(gh, repos, client=client)
+            awesome_repos = await discover_from_awesome(gh, repos, client=client, verbose=verbose)
             checkpoint.save("02_awesome_repos", awesome_repos)
         repos_with_awesome = repos + awesome_repos
 
@@ -97,7 +102,9 @@ async def run_pipeline(
         if checkpoint.is_fresh("03_all_repos"):
             extra = checkpoint.load("03_all_repos")
         else:
-            extra = await discover_extra_repos(gh, extra_names, known, client=client)
+            extra = await discover_extra_repos(
+                gh, extra_names, known, client=client, verbose=verbose
+            )
             checkpoint.save("03_all_repos", extra)
         all_repos = repos_with_awesome + extra
 
@@ -108,7 +115,7 @@ async def run_pipeline(
             tree_items_dicts = checkpoint.load("04_tree_items")
             tree_items = [ToolItem(**d) for d in tree_items_dicts]
         else:
-            tree_items = await scan_container_repos(gh, all_repos, client=client)
+            tree_items = await scan_container_repos(gh, all_repos, client=client, verbose=verbose)
             checkpoint.save("04_tree_items", [t.model_dump() for t in tree_items])
 
         # 5. Combine and deduplicate
@@ -124,7 +131,7 @@ async def run_pipeline(
             enriched_dicts = checkpoint.load("06_enriched_items")
             all_items = [ToolItem(**d) for d in enriched_dicts]
         else:
-            all_items = await _enrich_items(gh, all_items, client=client)
+            all_items = await _enrich_items(gh, all_items, client=client, verbose=verbose)
             checkpoint.save("06_enriched_items", [i.model_dump() for i in all_items])
 
         # 7. Score
