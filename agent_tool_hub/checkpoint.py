@@ -53,6 +53,35 @@ class PipelineCheckpoint:
         self._update_metadata(phase=phase, complete=True)
         logger.info(f"Saved checkpoint: {phase} ({phase_path.stat().st_size} bytes)")
 
+    def save_partial(self, phase: str, partial_data: dict) -> None:
+        """Save partial results for a phase (key-value dict).
+
+        Marks the phase as incomplete in metadata. On pipeline restart,
+        load_partial() retrieves these results so the phase can resume
+        from where it left off.
+        """
+        phase_path = self._cache_dir / f"{phase}.json"
+        self._atomic_write(
+            phase_path,
+            json.dumps(partial_data, indent=2, ensure_ascii=False, default=str),
+        )
+        self._update_metadata(phase=phase, complete=False)
+
+    def load_partial(self, phase: str) -> dict:
+        """Load partial results for a phase. Returns empty dict if none exist."""
+        phase_path = self._cache_dir / f"{phase}.json"
+        if not phase_path.exists():
+            return {}
+        try:
+            data = json.loads(phase_path.read_text())
+        except json.JSONDecodeError:
+            logger.warning(f"Corrupt partial checkpoint for {phase}, starting fresh")
+            return {}
+        if not isinstance(data, dict):
+            return {}
+        logger.info(f"Loaded partial checkpoint: {phase} ({len(data)} items)")
+        return data
+
     def clear(self) -> None:
         """Remove all cached data."""
         if self._cache_dir.exists():

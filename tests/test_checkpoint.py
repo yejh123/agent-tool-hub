@@ -87,3 +87,36 @@ def test_cleanup_stale_tmp_files(checkpoint, cache_dir):
 
     checkpoint.cleanup_stale_tmp_files()
     assert not stale_tmp.exists()
+
+
+def test_load_partial_returns_empty_dict_when_no_data(checkpoint):
+    result = checkpoint.load_partial(phase="02a_readmes")
+    assert result == {}
+
+
+def test_save_partial_and_load_partial(checkpoint):
+    checkpoint.save_partial(phase="02a_readmes", partial_data={"owner/repo1": "readme1"})
+    loaded = checkpoint.load_partial(phase="02a_readmes")
+    assert loaded == {"owner/repo1": "readme1"}
+
+
+def test_save_partial_accumulates(checkpoint):
+    checkpoint.save_partial(phase="02a_readmes", partial_data={"owner/repo1": "readme1"})
+    checkpoint.save_partial(
+        phase="02a_readmes",
+        partial_data={"owner/repo1": "readme1", "owner/repo2": "readme2"},
+    )
+    loaded = checkpoint.load_partial(phase="02a_readmes")
+    assert loaded == {"owner/repo1": "readme1", "owner/repo2": "readme2"}
+
+
+def test_partial_checkpoint_is_not_fresh(checkpoint):
+    checkpoint.save_partial(phase="02a_readmes", partial_data={"key": "value"})
+    assert checkpoint.is_fresh(phase="02a_readmes") is False
+
+
+def test_complete_save_after_partial_is_fresh(checkpoint):
+    checkpoint.save_partial(phase="02a_readmes", partial_data={"key": "value"})
+    checkpoint.save(phase="02a_readmes", data=["final result"])
+    assert checkpoint.is_fresh(phase="02a_readmes") is True
+    assert checkpoint.load(phase="02a_readmes") == ["final result"]
