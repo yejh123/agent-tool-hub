@@ -86,15 +86,12 @@ class ToolItem(BaseModel):
     forks: int = 0
     license: str | None = None
     language: str | None = None
-    topics: list[str] = []
     updated_at: str | None = None
-
-
     contributors_count: int = 0
     author_followers: int = 0
 
     # Classification
-    tags: list[str] = []           # Descriptive keywords (from GitHub topics + extracted)
+    topics: list[str] = []
 
     # Scoring
     scores: dict[str, float] = {}  # per-dimension breakdown
@@ -126,7 +123,6 @@ class ToolItem(BaseModel):
         "maintenance": 0.9,
         "credibility": 1.0
       },
-      "tags": ["postgres", "database", "sql", "mcp"],
       "..."
     }
   ]
@@ -291,7 +287,7 @@ quality_score = (
 Two-level dedup:
 
 1. **Within-repo dedup**: Group by `(normalized_name, item_type, repo_full_name)`. Same item discovered via multiple queries → keep one.
-2. **Cross-repo dedup**: Group by `(normalized_name, item_type)` ignoring repo. Same tool forked/mirrored across repos → keep the one with more stars (original). Merge tags from all duplicates.
+2. **Cross-repo dedup**: Group by `(normalized_name, item_type)` ignoring repo. Same tool forked/mirrored across repos → keep the one with more stars (original). Merge topics from all duplicates.
 
 Normalize names: lowercase, strip hyphens/underscores, collapse whitespace.
 

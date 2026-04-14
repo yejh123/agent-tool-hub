@@ -167,7 +167,6 @@ def test_tool_item_minimal():
     assert item.author == "owner"
     assert item.stars == 0
     assert item.path_in_repo is None
-    assert item.tags == []
     assert item.quality_score == 0.0
 
 
@@ -184,7 +183,6 @@ def test_tool_item_with_metadata():
         stars=5000,
         forks=200,
         license="MIT",
-        tags=["postgres", "database"],
     )
     assert item.stars == 5000
     assert item.path_in_repo == "servers/postgres"
@@ -268,8 +266,7 @@ class ToolItem(BaseModel):
 
     contributors_count: int = 0
     author_followers: int = 0
-    # Classification
-    tags: list[str] = Field(default_factory=list, description="Descriptive keywords")
+
     # Scoring
     scores: dict[str, float] = Field(
         default_factory=dict, description="Per-dimension score breakdown"
@@ -839,7 +836,7 @@ def _make_item(
     item_type: ItemType = ItemType.SKILL,
     stars: int = 0,
     description: str = "desc",
-    tags: list[str] | None = None,
+    topics: list[str] | None = None,
 ) -> ToolItem:
     return ToolItem(
         item_id=f"test:{repo}:{name}",
@@ -850,7 +847,7 @@ def _make_item(
         source_url=f"https://github.com/{repo}",
         repo_full_name=repo,
         stars=stars,
-        tags=tags or [],
+        topics=topics or [],
     )
 
 
@@ -881,13 +878,13 @@ def test_cross_repo_dedup_keeps_higher_stars():
 
 def test_cross_repo_dedup_merges_tags():
     items = [
-        _make_item("my-skill", repo="a/repo", stars=100, tags=["tag-a"]),
-        _make_item("my-skill", repo="b/repo", stars=10, tags=["tag-b"]),
+        _make_item("my-skill", repo="a/repo", stars=100, topics=["topic-a"]),
+        _make_item("my-skill", repo="b/repo", stars=10, topics=["topic-b"]),
     ]
     result = deduplicate(items)
     assert len(result) == 1
-    assert "tag-a" in result[0].tags
-    assert "tag-b" in result[0].tags
+    assert "topic-a" in result[0].topics
+    assert "topic-b" in result[0].topics
 
 
 def test_normalization_strips_hyphens():
@@ -957,10 +954,10 @@ def deduplicate(items: list[ToolItem]) -> list[ToolItem]:
     for group in groups.values():
         group.sort(key=lambda x: x.stars, reverse=True)
         winner = group[0]
-        merged_tags = set(winner.tags)
+        merged_topics = set(winner.topics)
         for other in group[1:]:
-            merged_tags.update(other.tags)
-        winner.tags = sorted(merged_tags)
+            merged_topics.update(other.topics)
+        winner.topics = sorted(merged_topics)
         result.append(winner)
 
     return result
@@ -1451,7 +1448,6 @@ def _repo_to_item(repo: dict) -> ToolItem:
         language=repo["language"],
         topics=topics,
         updated_at=repo["updated_at"],
-        tags=list(topics),
     )
 
 
@@ -1571,7 +1567,6 @@ async def scan_container_repos(
             item.language = repo["language"]
             item.topics = repo["topics"]
             item.updated_at = repo["updated_at"]
-            item.tags = list(repo["topics"])
         all_items.extend(items)
 
     logger.info(f"Tree scanning found {len(all_items)} in-repo items")
