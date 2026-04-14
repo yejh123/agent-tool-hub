@@ -31,7 +31,6 @@ DEFAULT_OUTPUT = Path("agent-tools.json")
 async def _enrich_items(
     gh: GitHubClient,
     items: list[ToolItem],
-    *,
     client: httpx.AsyncClient,
     verbose: bool = False,
 ) -> list[ToolItem]:

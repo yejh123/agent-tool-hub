@@ -144,7 +144,9 @@ def _repo_to_item(repo: dict) -> ToolItem:
 
 
 async def discover_repos(
-    gh: GitHubClient, *, client: httpx.AsyncClient, verbose: bool = False,
+    gh: GitHubClient,
+    client: httpx.AsyncClient,
+    verbose: bool = False,
 ) -> list[dict]:
     """Run all search queries and collect unique repos."""
     all_queries = CORE_QUERIES + EXTENDED_QUERIES
@@ -167,7 +169,6 @@ async def discover_repos(
 async def discover_from_awesome(
     gh: GitHubClient,
     repos: list[dict],
-    *,
     client: httpx.AsyncClient,
     verbose: bool = False,
 ) -> list[dict]:
@@ -218,7 +219,6 @@ async def discover_extra_repos(
     gh: GitHubClient,
     extra_names: list[str],
     known: set[str],
-    *,
     client: httpx.AsyncClient,
     verbose: bool = False,
 ) -> list[dict]:
@@ -235,7 +235,6 @@ async def discover_extra_repos(
 async def scan_container_repos(
     gh: GitHubClient,
     repos: list[dict],
-    *,
     client: httpx.AsyncClient,
     verbose: bool = False,
 ) -> list[ToolItem]:

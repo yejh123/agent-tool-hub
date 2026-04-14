@@ -82,7 +82,7 @@ class GitHubClient:
             "owner_login": raw["owner"]["login"],
         }
 
-    async def _check_rate_limit(self, *, is_search: bool = False) -> None:
+    async def _check_rate_limit(self, is_search: bool = False) -> None:
         """Sleep if we're close to the rate limit."""
         # WHY separate pools: GitHub has two independent rate limit pools.
         # Search API: 30 requests/min. Core API: 5000 requests/hr.
@@ -120,7 +120,7 @@ class GitHubClient:
                 self._core_reset = float(reset)
 
     async def get(
-        self, url: str, *, client: httpx.AsyncClient, is_search: bool = False
+        self, url: str, client: httpx.AsyncClient, is_search: bool = False
     ) -> httpx.Response | None:
         """Make a rate-limited GET request. Returns None on 404."""
         async with self._semaphore:
@@ -149,7 +149,7 @@ class GitHubClient:
                     return None
             return None
 
-    async def search_repos(self, query: str, *, client: httpx.AsyncClient) -> list[dict]:
+    async def search_repos(self, query: str, client: httpx.AsyncClient) -> list[dict]:
         """Search GitHub repos. Returns parsed repo dicts across all pages."""
         all_repos = []
         for page in range(1, MAX_PAGES_PER_QUERY + 1):
@@ -168,7 +168,7 @@ class GitHubClient:
             await asyncio.sleep(SEARCH_DELAY_SECONDS)
         return all_repos
 
-    async def fetch_repo(self, full_name: str, *, client: httpx.AsyncClient) -> dict | None:
+    async def fetch_repo(self, full_name: str, client: httpx.AsyncClient) -> dict | None:
         """Fetch a single repo's metadata."""
         url = f"{API_BASE}/repos/{full_name}"
         response = await self.get(url, client=client)
@@ -176,7 +176,7 @@ class GitHubClient:
             return None
         return self.parse_repo_data(response.json())
 
-    async def fetch_tree(self, full_name: str, *, client: httpx.AsyncClient) -> list[dict] | None:
+    async def fetch_tree(self, full_name: str, client: httpx.AsyncClient) -> list[dict] | None:
         """Fetch the full Git tree (recursive) for a repo's default branch."""
         url = f"{API_BASE}/repos/{full_name}/git/trees/HEAD?recursive=1"
         response = await self.get(url, client=client)
@@ -184,7 +184,7 @@ class GitHubClient:
             return None
         return response.json().get("tree", [])
 
-    async def fetch_readme(self, full_name: str, *, client: httpx.AsyncClient) -> str | None:
+    async def fetch_readme(self, full_name: str, client: httpx.AsyncClient) -> str | None:
         """Fetch a repo's README content as text."""
         url = f"{API_BASE}/repos/{full_name}/readme"
         async with self._semaphore:
@@ -203,7 +203,7 @@ class GitHubClient:
                 logger.warning(f"HTTP error fetching README for {full_name}: {exc}")
                 return None
 
-    async def fetch_user(self, username: str, *, client: httpx.AsyncClient) -> dict | None:
+    async def fetch_user(self, username: str, client: httpx.AsyncClient) -> dict | None:
         """Fetch a GitHub user's profile (for followers count)."""
         url = f"{API_BASE}/users/{username}"
         response = await self.get(url, client=client)
@@ -216,7 +216,7 @@ class GitHubClient:
         }
 
     async def fetch_contributors_count(
-        self, full_name: str, *, client: httpx.AsyncClient
+        self, full_name: str, client: httpx.AsyncClient
     ) -> int:
         """Fetch contributor count for a repo (first page, per_page=1, check Link header)."""
         # WHY per_page=1: We don't need the contributor data, just the count.
