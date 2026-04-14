@@ -32,8 +32,6 @@ def test_parse_repo_data(client: GitHubClient):
         "language": "Python",
         "topics": ["mcp", "agent"],
         "updated_at": "2026-04-01T00:00:00Z",
-        "has_wiki": True,
-        "open_issues_count": 5,
         "owner": {"login": "owner", "type": "Organization"},
     }
     repo = client.parse_repo_data(raw)
@@ -55,8 +53,6 @@ def test_parse_repo_data_no_license(client: GitHubClient):
         "language": None,
         "topics": [],
         "updated_at": None,
-        "has_wiki": False,
-        "open_issues_count": 0,
         "owner": {"login": "owner", "type": "User"},
     }
     repo = client.parse_repo_data(raw)

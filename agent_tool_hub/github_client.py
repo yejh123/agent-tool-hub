@@ -80,7 +80,6 @@ class GitHubClient:
             "topics": raw.get("topics", []),
             "updated_at": raw.get("updated_at"),
             "owner_login": raw["owner"]["login"],
-            "owner_type": raw["owner"]["type"],
         }
 
     async def _check_rate_limit(self, *, is_search: bool = False) -> None:
