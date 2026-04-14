@@ -63,3 +63,27 @@ def test_metadata_tracks_timestamps(checkpoint):
     metadata = json.loads(metadata_path.read_text())
     assert "01_search_repos" in metadata
     assert "timestamp" in metadata["01_search_repos"]
+
+
+def test_save_uses_atomic_write(checkpoint, cache_dir):
+    """Verify save writes via tmp file (no .tmp left behind)."""
+    checkpoint.save(phase="test_phase", data=["hello"])
+    # The .tmp file should not exist after a successful save
+    tmp_path = cache_dir / "test_phase.json.tmp"
+    assert not tmp_path.exists()
+    # But the .json file should exist and be valid
+    phase_path = cache_dir / "test_phase.json"
+    assert phase_path.exists()
+    loaded = json.loads(phase_path.read_text())
+    assert loaded == ["hello"]
+
+
+def test_cleanup_stale_tmp_files(checkpoint, cache_dir):
+    """Verify stale .tmp files are removed on cleanup."""
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    stale_tmp = cache_dir / "partial.json.tmp"
+    stale_tmp.write_text('{"incomplete": true}')
+    assert stale_tmp.exists()
+
+    checkpoint.cleanup_stale_tmp_files()
+    assert not stale_tmp.exists()

@@ -19,7 +19,7 @@ class PipelineCheckpoint:
         self._ttl_seconds = ttl_hours * 3600
 
     def is_fresh(self, phase: str) -> bool:
-        """Check if a checkpoint exists and is within TTL.
+        """Check if a checkpoint exists, is within TTL, and is complete.
 
         Freshness is TTL-based only. Config/query changes are not tracked;
         use --no-cache to force a full re-run after modifying queries or
@@ -32,6 +32,8 @@ class PipelineCheckpoint:
         phase_meta = metadata.get(phase)
         if phase_meta is None:
             return False
+        if not phase_meta.get("complete", True):
+            return False
         age = time.time() - phase_meta["timestamp"]
         return age < self._ttl_seconds
 
@@ -43,10 +45,12 @@ class PipelineCheckpoint:
 
     def save(self, phase: str, data: Any) -> None:
         """Save data for a phase with timestamp."""
-        self._cache_dir.mkdir(parents=True, exist_ok=True)
         phase_path = self._cache_dir / f"{phase}.json"
-        phase_path.write_text(json.dumps(data, ensure_ascii=False, default=str))
-        self._update_metadata(phase=phase)
+        self._atomic_write(
+            phase_path,
+            json.dumps(data, indent=2, ensure_ascii=False, default=str),
+        )
+        self._update_metadata(phase=phase, complete=True)
         logger.info(f"Saved checkpoint: {phase} ({phase_path.stat().st_size} bytes)")
 
     def clear(self) -> None:
@@ -62,9 +66,24 @@ class PipelineCheckpoint:
             return {}
         return json.loads(metadata_path.read_text())
 
-    def _update_metadata(self, phase: str) -> None:
+    def _atomic_write(self, path: Path, content: str) -> None:
+        """Write content atomically via tmp file + rename."""
+        self._cache_dir.mkdir(parents=True, exist_ok=True)
+        tmp_path = path.with_suffix(".tmp")
+        tmp_path.write_text(content)
+        tmp_path.rename(path)
+
+    def _update_metadata(self, phase: str, complete: bool = True) -> None:
         """Update metadata.json with timestamp for a phase."""
         metadata = self._load_metadata()
-        metadata[phase] = {"timestamp": time.time()}
+        metadata[phase] = {"timestamp": time.time(), "complete": complete}
         metadata_path = self._cache_dir / "metadata.json"
-        metadata_path.write_text(json.dumps(metadata, indent=2))
+        self._atomic_write(metadata_path, json.dumps(metadata, indent=2))
+
+    def cleanup_stale_tmp_files(self) -> None:
+        """Remove stale .tmp files left by interrupted atomic writes."""
+        if not self._cache_dir.exists():
+            return
+        for tmp_path in self._cache_dir.glob("*.tmp"):
+            logger.warning(f"Removing stale tmp file: {tmp_path}")
+            tmp_path.unlink()
