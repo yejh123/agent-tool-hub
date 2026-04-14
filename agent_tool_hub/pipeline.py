@@ -1,21 +1,21 @@
 """End-to-end pipeline orchestrator."""
 
+import asyncio
 import json
 from collections import Counter
 from datetime import UTC, datetime
 from pathlib import Path
 
 import httpx
-from tqdm import tqdm
 
 from agent_tool_hub.checkpoint import PipelineCheckpoint
 from agent_tool_hub.dedup import deduplicate
 from agent_tool_hub.discovery import (
-    _repo_to_item,
     discover_extra_repos,
     discover_from_awesome,
     discover_repos,
     load_extra_repos,
+    repo_to_item,
     scan_container_repos,
 )
 from agent_tool_hub.github_client import GitHubClient, resolve_token
@@ -35,25 +35,39 @@ async def _enrich_items(
     verbose: bool = False,
 ) -> list[ToolItem]:
     """Enrich items with contributor count and author followers."""
+    # Group items by repo
     repo_items: dict[str, list[ToolItem]] = {}
     for item in items:
         repo_items.setdefault(item.repo_full_name, []).append(item)
 
-    for full_name, repo_group in tqdm(
-        repo_items.items(), desc="Enriching repos", disable=verbose,
-    ):
-        count = await gh.fetch_contributors_count(full_name, client=client)
+    # Fetch all contributor counts concurrently
+    repo_names = list(repo_items.keys())
+    contributor_coros = [
+        gh.fetch_contributors_count(full_name, client=client)
+        for full_name in repo_names
+    ]
+    contributor_counts = await asyncio.gather(*contributor_coros, return_exceptions=True)
+
+    for full_name, count in zip(repo_names, contributor_counts, strict=True):
+        if isinstance(count, Exception):
+            logger.warning(f"Failed to fetch contributors for {full_name}: {count}")
+            count = 0
         logger.debug(f"Repo '{full_name}' has {count} contributors")
-        for item in repo_group:
+        for item in repo_items[full_name]:
             item.contributors_count = count
 
+    # Fetch all author profiles concurrently
+    unique_owners = list(dict.fromkeys(item.repo_full_name.split("/")[0] for item in items))
+    user_coros = [gh.fetch_user(owner, client=client) for owner in unique_owners]
+    user_results = await asyncio.gather(*user_coros, return_exceptions=True)
+
     seen_owners: dict[str, int] = {}
-    unique_owners = list(dict.fromkeys(
-        item.repo_full_name.split("/")[0] for item in items
-    ))
-    for owner in tqdm(unique_owners, desc="Enriching authors", disable=verbose):
-        user = await gh.fetch_user(owner, client=client)
-        followers = user["followers"] if user else 0
+    for owner, user in zip(unique_owners, user_results, strict=True):
+        if isinstance(user, Exception):
+            logger.warning(f"Failed to fetch user {owner}: {user}")
+            followers = 0
+        else:
+            followers = user["followers"] if user else 0
         seen_owners[owner] = followers
         logger.debug(f"Author '{owner}' has {followers} followers")
 
@@ -111,7 +125,7 @@ async def run_pipeline(
         all_repos = repos_with_awesome + extra
 
         # 4. Convert standalone repos to items + scan container repos
-        standalone_items = [_repo_to_item(r) for r in all_repos]
+        standalone_items = [repo_to_item(r) for r in all_repos]
 
         if checkpoint.is_fresh("04_tree_items"):
             tree_items_dicts = checkpoint.load("04_tree_items")
@@ -186,9 +200,9 @@ def print_stats(items: list[ToolItem]) -> None:
         else:
             tier_counts["Poor (<40)"] += 1
 
-    print(f"\n{'='*50}")
+    print(f"\n{'=' * 50}")
     print(f"Agent Tool Hub — {len(items)} items")
-    print(f"{'='*50}")
+    print(f"{'=' * 50}")
 
     print("\nBy item type:")
     for t, count in type_counts.most_common():
@@ -196,7 +210,11 @@ def print_stats(items: list[ToolItem]) -> None:
 
     print("\nBy quality tier:")
     ordered_tiers = [
-        "Excellent (90-100)", "Good (75-89)", "Fair (60-74)", "Risky (40-59)", "Poor (<40)"
+        "Excellent (90-100)",
+        "Good (75-89)",
+        "Fair (60-74)",
+        "Risky (40-59)",
+        "Poor (<40)",
     ]
     for tier in ordered_tiers:
         print(f"  {tier:20} {tier_counts.get(tier, 0):5}")
