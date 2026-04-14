@@ -20,6 +20,6 @@ def test_extended_queries_not_empty():
 def test_constants_are_reasonable():
     assert MAX_PAGES_PER_QUERY == 3
     assert SEARCH_DELAY_SECONDS == 2
-    assert MAX_CONCURRENT_REQUESTS == 10
+    assert MAX_CONCURRENT_REQUESTS == 25
     assert len(CONTAINER_NAME_PATTERNS) > 0
     assert len(KNOWN_CONTAINER_REPOS) > 0
