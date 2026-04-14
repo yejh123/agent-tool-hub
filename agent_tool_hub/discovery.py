@@ -37,7 +37,7 @@ def extract_github_repos_from_readme(readme_text: str) -> list[str]:
     """Extract unique owner/repo pairs from GitHub URLs in README text."""
     matches = GITHUB_REPO_PATTERN.findall(readme_text)
     seen = set()
-    result = []
+    repo_full_names = []
     for full_name in matches:
         full_name = full_name.rstrip("/.)")
         if "/" not in full_name:
@@ -49,8 +49,8 @@ def extract_github_repos_from_readme(readme_text: str) -> list[str]:
             continue
         if full_name not in seen:
             seen.add(full_name)
-            result.append(full_name)
-    return result
+            repo_full_names.append(full_name)
+    return repo_full_names
 
 
 def extract_items_from_tree(
@@ -194,12 +194,12 @@ def load_extra_repos(path: str = "extra-repos.txt") -> list[str]:
             lines = f.readlines()
     except FileNotFoundError:
         return []
-    result = []
+    repo_names = []
     for line in lines:
         line = line.strip()
         if line and not line.startswith("#"):
-            result.append(line)
-    return result
+            repo_names.append(line)
+    return repo_names
 
 
 async def discover_extra_repos(

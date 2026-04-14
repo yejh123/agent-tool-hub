@@ -99,7 +99,7 @@ async def run_pipeline(
         all_items = score_items(all_items)
 
         # 10. Sort by quality score
-        all_items.sort(key=lambda x: x.quality_score, reverse=True)
+        all_items.sort(key=lambda item: item.quality_score, reverse=True)
 
         # 11. Write catalog
         _write_catalog(all_items, output_path)

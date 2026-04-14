@@ -142,8 +142,8 @@ class GitHubClient:
             response = await self.get(url, client=client, is_search=True)
             if response is None:
                 break
-            data = response.json()
-            items = data.get("items", [])
+            search_json = response.json()
+            items = search_json.get("items", [])
             if not items:
                 break
             for raw in items:
@@ -193,10 +193,10 @@ class GitHubClient:
         response = await self.get(url, client=client)
         if response is None:
             return None
-        data = response.json()
+        user_json = response.json()
         return {
-            "login": data.get("login"),
-            "followers": data.get("followers", 0),
+            "login": user_json.get("login"),
+            "followers": user_json.get("followers", 0),
         }
 
     async def fetch_contributors_count(

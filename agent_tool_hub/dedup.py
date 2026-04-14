@@ -33,14 +33,14 @@ def deduplicate(items: list[ToolItem]) -> list[ToolItem]:
         key = (_normalize_name(item.name), item.item_type)
         groups[key].append(item)
 
-    result = []
+    deduplicated_items = []
     for group in groups.values():
-        group.sort(key=lambda x: x.stars, reverse=True)
+        group.sort(key=lambda item: item.stars, reverse=True)
         winner = group[0]
         merged_topics = set(winner.topics)
         for other in group[1:]:
             merged_topics.update(other.topics)
         winner.topics = sorted(merged_topics)
-        result.append(winner)
+        deduplicated_items.append(winner)
 
-    return result
+    return deduplicated_items
