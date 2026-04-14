@@ -37,6 +37,17 @@ def main() -> None:
         action="store_true",
         help="Enable verbose logging",
     )
+    parser.add_argument(
+        "--no-cache",
+        action="store_true",
+        help="Force full re-run, ignore all checkpoints",
+    )
+    parser.add_argument(
+        "--cache-ttl",
+        type=int,
+        default=24,
+        help="Cache TTL in hours (default: 24)",
+    )
     args = parser.parse_args()
 
     logging.basicConfig(
@@ -49,6 +60,9 @@ def main() -> None:
             run_pipeline(
                 output_path=args.output,
                 extra_repos_path=args.extra_repos,
+                no_cache=args.no_cache,
+                cache_ttl=args.cache_ttl,
+                verbose=args.verbose,
             )
         )
     except RuntimeError as exc:

@@ -7,6 +7,7 @@ from pathlib import Path
 
 import httpx
 
+from agent_tool_hub.checkpoint import PipelineCheckpoint
 from agent_tool_hub.dedup import deduplicate
 from agent_tool_hub.discovery import (
     _repo_to_item,
@@ -59,49 +60,80 @@ async def _enrich_items(
 async def run_pipeline(
     output_path: Path = DEFAULT_OUTPUT,
     extra_repos_path: str = "extra-repos.txt",
+    no_cache: bool = False,
+    cache_ttl: int = 24,
+    verbose: bool = False,
 ) -> list[ToolItem]:
     """Execute the full discovery-to-catalog pipeline."""
     token = resolve_token()
     gh = GitHubClient(token=token)
 
+    checkpoint = PipelineCheckpoint(
+        cache_dir=Path(".cache"),
+        ttl_hours=cache_ttl,
+    )
+    if no_cache:
+        checkpoint.clear()
+
     async with httpx.AsyncClient() as client:
         # 1. Search GitHub
-        repos = await discover_repos(gh, client=client)
+        if checkpoint.is_fresh("01_search_repos"):
+            repos = checkpoint.load("01_search_repos")
+        else:
+            repos = await discover_repos(gh, client=client)
+            checkpoint.save("01_search_repos", repos)
 
         # 2. Parse awesome repos for additional candidates
-        awesome_repos = await discover_from_awesome(gh, repos, client=client)
-        repos.extend(awesome_repos)
+        if checkpoint.is_fresh("02_awesome_repos"):
+            awesome_repos = checkpoint.load("02_awesome_repos")
+        else:
+            awesome_repos = await discover_from_awesome(gh, repos, client=client)
+            checkpoint.save("02_awesome_repos", awesome_repos)
+        repos_with_awesome = repos + awesome_repos
 
         # 3. Load community-contributed repos
         extra_names = load_extra_repos(extra_repos_path)
-        known = {r["full_name"] for r in repos}
-        extra = await discover_extra_repos(gh, extra_names, known, client=client)
-        repos.extend(extra)
+        known = {r["full_name"] for r in repos_with_awesome}
+        if checkpoint.is_fresh("03_all_repos"):
+            extra = checkpoint.load("03_all_repos")
+        else:
+            extra = await discover_extra_repos(gh, extra_names, known, client=client)
+            checkpoint.save("03_all_repos", extra)
+        all_repos = repos_with_awesome + extra
 
-        # 4. Convert standalone repos to items
-        standalone_items = [_repo_to_item(r) for r in repos]
+        # 4. Convert standalone repos to items + scan container repos
+        standalone_items = [_repo_to_item(r) for r in all_repos]
 
-        # 5. Scan container repos for in-repo items
-        tree_items = await scan_container_repos(gh, repos, client=client)
+        if checkpoint.is_fresh("04_tree_items"):
+            tree_items_dicts = checkpoint.load("04_tree_items")
+            tree_items = [ToolItem(**d) for d in tree_items_dicts]
+        else:
+            tree_items = await scan_container_repos(gh, all_repos, client=client)
+            checkpoint.save("04_tree_items", [t.model_dump() for t in tree_items])
 
-        # 6. Combine
+        # 5. Combine and deduplicate
         all_items = standalone_items + tree_items
         logger.info(f"Total items before dedup: {len(all_items)}")
 
-        # 7. Deduplicate
         all_items = deduplicate(all_items)
         logger.info(f"Items after dedup: {len(all_items)}")
+        checkpoint.save("05_deduped_items", [i.model_dump() for i in all_items])
 
-        # 8. Enrich
-        all_items = await _enrich_items(gh, all_items, client=client)
+        # 6. Enrich
+        if checkpoint.is_fresh("06_enriched_items"):
+            enriched_dicts = checkpoint.load("06_enriched_items")
+            all_items = [ToolItem(**d) for d in enriched_dicts]
+        else:
+            all_items = await _enrich_items(gh, all_items, client=client)
+            checkpoint.save("06_enriched_items", [i.model_dump() for i in all_items])
 
-        # 9. Score
+        # 7. Score
         all_items = score_items(all_items)
 
-        # 10. Sort by quality score
+        # 8. Sort by quality score
         all_items.sort(key=lambda item: item.quality_score, reverse=True)
 
-        # 11. Write catalog
+        # 9. Write catalog
         _write_catalog(all_items, output_path)
 
     return all_items
