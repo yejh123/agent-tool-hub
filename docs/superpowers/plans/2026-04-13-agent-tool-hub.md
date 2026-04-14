@@ -17,7 +17,7 @@ agent_tool_hub/
 ├── __init__.py          # Package marker
 ├── __main__.py          # CLI entry point (argparse)
 ├── models.py            # ItemType enum, ToolItem model, CatalogOutput model
-├── config.py            # Search queries, platform keywords, official orgs, constants
+├── config.py            # Search queries, platform keywords, constants
 ├── github_client.py     # Async GitHub API wrapper with rate limiting
 ├── discovery.py         # Search orchestration, awesome repo parsing, tree scanning
 ├── classifier.py        # Platform detection, container repo detection
@@ -187,11 +187,9 @@ def test_tool_item_with_metadata():
         license="MIT",
         tags=["postgres", "database"],
         platforms=["claude-code", "cursor"],
-        is_official=True,
     )
     assert item.stars == 5000
     assert item.path_in_repo == "servers/postgres"
-    assert item.is_official is True
 
 
 def test_catalog_output():
@@ -266,15 +264,13 @@ class ToolItem(BaseModel):
     forks: int = 0
     license: str | None = None
     language: str | None = None
+    updated_at: str | None = None
     topics: list[str] = Field(default_factory=list)
-    pushed_at: str | None = None
-    has_readme: bool = False
+
     open_issues: int = 0
     closed_issues: int = 0
     contributors_count: int = 0
     author_followers: int = 0
-    is_official: bool = False
-
     # Classification
     tags: list[str] = Field(default_factory=list, description="Descriptive keywords")
     platforms: list[str] = Field(
@@ -338,7 +334,6 @@ from agent_tool_hub.config import (
     KNOWN_CONTAINER_REPOS,
     MAX_CONCURRENT_REQUESTS,
     MAX_PAGES_PER_QUERY,
-    OFFICIAL_ORGS,
     PLATFORM_KEYWORDS,
     SEARCH_DELAY_SECONDS,
 )
@@ -357,11 +352,6 @@ def test_platform_keywords_has_expected_platforms():
     assert "cursor" in PLATFORM_KEYWORDS
     assert "codex" in PLATFORM_KEYWORDS
     assert "generic" in PLATFORM_KEYWORDS
-
-
-def test_official_orgs_has_anthropics():
-    assert "anthropics" in OFFICIAL_ORGS
-    assert "modelcontextprotocol" in OFFICIAL_ORGS
 
 
 def test_constants_are_reasonable():
@@ -421,16 +411,6 @@ PLATFORM_KEYWORDS: dict[str, list[str]] = {
     "generic": [],
 }
 
-OFFICIAL_ORGS = frozenset({
-    "anthropics",
-    "modelcontextprotocol",
-    "openai",
-    "microsoft",
-    "google",
-    "cloudflare",
-    "vercel",
-})
-
 CONTAINER_NAME_PATTERNS = ["skills", "awesome", "plugins", "hooks", "templates"]
 
 KNOWN_CONTAINER_REPOS = frozenset({
@@ -467,7 +447,7 @@ RATE_LIMIT_BUFFER = 100
 python -m pytest tests/test_config.py -v
 ```
 
-Expected: all 5 tests PASS.
+Expected: all 4 tests PASS.
 
 - [ ] **Step 5: Commit**
 
@@ -523,7 +503,7 @@ def test_parse_repo_data(client: GitHubClient):
         "license": {"spdx_id": "MIT"},
         "language": "Python",
         "topics": ["mcp", "agent"],
-        "pushed_at": "2026-04-01T00:00:00Z",
+        "updated_at": "2026-04-01T00:00:00Z",
         "has_wiki": True,
         "open_issues_count": 5,
         "owner": {"login": "owner", "type": "Organization"},
@@ -546,7 +526,7 @@ def test_parse_repo_data_no_license(client: GitHubClient):
         "license": None,
         "language": None,
         "topics": [],
-        "pushed_at": None,
+        "updated_at": None,
         "has_wiki": False,
         "open_issues_count": 0,
         "owner": {"login": "owner", "type": "User"},
@@ -647,7 +627,7 @@ class GitHubClient:
             "license": license_info.get("spdx_id") if license_info else None,
             "language": raw.get("language"),
             "topics": raw.get("topics", []),
-            "pushed_at": raw.get("pushed_at"),
+            "updated_at": raw.get("updated_at"),
             "open_issues": raw.get("open_issues_count", 0),
             "owner_login": raw["owner"]["login"],
             "owner_type": raw["owner"]["type"],
@@ -1123,8 +1103,7 @@ def _make_item(**overrides) -> ToolItem:
         "repo_full_name": "owner/repo",
         "stars": 100,
         "forks": 10,
-        "pushed_at": "2026-04-12T00:00:00Z",
-        "has_readme": True,
+        "updated_at": "2026-04-12T00:00:00Z",
         "license": "MIT",
     }
     defaults.update(overrides)
@@ -1157,17 +1136,17 @@ def test_higher_stars_higher_popularity():
 
 
 def test_recent_pushes_score_higher():
-    old = _make_item(pushed_at="2024-01-01T00:00:00Z", item_id="test:a/a:a")
-    new = _make_item(pushed_at="2026-04-12T00:00:00Z", item_id="test:b/b:b")
+    old = _make_item(updated_at="2024-01-01T00:00:00Z", item_id="test:a/a:a")
+    new = _make_item(updated_at="2026-04-12T00:00:00Z", item_id="test:b/b:b")
     scored = score_items([old, new])
     by_id = {i.item_id: i for i in scored}
     assert by_id["test:b/b:b"].scores["recency"] > by_id["test:a/a:a"].scores["recency"]
 
 
-def test_official_boosts_credibility():
-    normal = _make_item(is_official=False, item_id="test:a/a:a")
-    official = _make_item(is_official=True, author_followers=1000, item_id="test:b/b:b")
-    scored = score_items([normal, official])
+def test_higher_followers_higher_credibility():
+    low = _make_item(author_followers=5, item_id="test:a/a:a")
+    high = _make_item(author_followers=5000, item_id="test:b/b:b")
+    scored = score_items([low, high])
     by_id = {i.item_id: i for i in scored}
     assert by_id["test:b/b:b"].scores["credibility"] > by_id["test:a/a:a"].scores["credibility"]
 
@@ -1180,8 +1159,8 @@ def test_skill_type_scores_higher_relevance_than_repo():
     assert by_id["test:a/a:a"].scores["relevance"] > by_id["test:b/b:b"].scores["relevance"]
 
 
-def test_no_pushed_at_gets_zero_recency():
-    item = _make_item(pushed_at=None)
+def test_no_updated_at_gets_zero_recency():
+    item = _make_item(updated_at=None)
     scored = score_items([item])
     assert scored[0].scores["recency"] == 0.0
 ```
@@ -1219,10 +1198,10 @@ def _popularity(item: ToolItem, max_stars: int, max_forks: int) -> float:
 
 def _recency(item: ToolItem) -> float:
     """Exponential decay on push age."""
-    if not item.pushed_at:
+    if not item.updated_at:
         return 0.0
     try:
-        pushed = datetime.fromisoformat(item.pushed_at.replace("Z", "+00:00"))
+        pushed = datetime.fromisoformat(item.updated_at.replace("Z", "+00:00"))
         age_days = (datetime.now(tz=UTC) - pushed).days
         return math.exp(-RECENCY_DECAY * max(age_days, 0))
     except (ValueError, TypeError):
@@ -1240,18 +1219,15 @@ def _relevance(item: ToolItem) -> float:
 def _maintenance(item: ToolItem) -> float:
     """License, README, issue health, contributors."""
     has_license = 1.0 if item.license else 0.0
-    has_readme = 1.0 if item.has_readme else 0.0
     total_issues = item.closed_issues + item.open_issues
     issue_health = item.closed_issues / max(total_issues, 1)
     contributor_score = min(math.log1p(item.contributors_count) / math.log1p(20), 1.0)
-    return 0.25 * has_license + 0.25 * has_readme + 0.25 * issue_health + 0.25 * contributor_score
+    return 0.34 * has_license + 0.33 * issue_health + 0.33 * contributor_score
 
 
 def _credibility(item: ToolItem) -> float:
-    """Author followers + official org bonus."""
-    follower_score = min(math.log1p(item.author_followers) / math.log1p(10000), 1.0)
-    official_bonus = 1.0 if item.is_official else 0.0
-    return 0.6 * follower_score + 0.4 * official_bonus
+    """Author follower-based credibility."""
+    return min(math.log1p(item.author_followers) / math.log1p(10000), 1.0)
 
 
 def score_items(items: list[ToolItem]) -> list[ToolItem]:
@@ -1450,7 +1426,6 @@ from agent_tool_hub.classifier import detect_platforms, is_container_repo
 from agent_tool_hub.config import (
     CORE_QUERIES,
     EXTENDED_QUERIES,
-    OFFICIAL_ORGS,
     SEARCH_DELAY_SECONDS,
 )
 from agent_tool_hub.github_client import GitHubClient
@@ -1572,8 +1547,6 @@ def _repo_to_item(repo: dict) -> ToolItem:
         topics=topics,
     )
 
-    is_official = owner.lower() in {o.lower() for o in OFFICIAL_ORGS}
-
     return ToolItem(
         item_id=f"search:{full_name}:{name}",
         item_type=item_type,
@@ -1587,11 +1560,10 @@ def _repo_to_item(repo: dict) -> ToolItem:
         license=repo["license"],
         language=repo["language"],
         topics=topics,
-        pushed_at=repo["pushed_at"],
+        updated_at=repo["updated_at"],
         open_issues=repo["open_issues"],
         tags=list(topics),
         platforms=platforms,
-        is_official=is_official,
     )
 
 
@@ -1710,10 +1682,8 @@ async def scan_container_repos(
             item.license = repo["license"]
             item.language = repo["language"]
             item.topics = repo["topics"]
-            item.pushed_at = repo["pushed_at"]
+            item.updated_at = repo["updated_at"]
             item.tags = list(repo["topics"])
-            owner = repo["owner_login"]
-            item.is_official = owner.lower() in {o.lower() for o in OFFICIAL_ORGS}
         all_items.extend(items)
 
     logger.info(f"Tree scanning found {len(all_items)} in-repo items")
@@ -1758,7 +1728,6 @@ from pathlib import Path
 
 import httpx
 
-from agent_tool_hub.config import OFFICIAL_ORGS
 from agent_tool_hub.dedup import deduplicate
 from agent_tool_hub.discovery import (
     discover_extra_repos,
@@ -1794,12 +1763,6 @@ async def _enrich_items(
         count = await gh.fetch_contributors_count(full_name, client=client)
         for item in repo_group:
             item.contributors_count = count
-        item_sample = repo_group[0]
-        if not item_sample.has_readme:
-            readme = await gh.fetch_readme(full_name, client=client)
-            has_readme = readme is not None
-            for item in repo_group:
-                item.has_readme = has_readme
 
     # Fetch author followers (dedup by owner)
     seen_owners: dict[str, int] = {}

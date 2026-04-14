@@ -42,7 +42,7 @@ Flatten all items
 Deduplicate by (normalized_name, item_type, repo_full_name)
     │
     ▼
-Enrich via GitHub REST API (stars, forks, license, pushed_at, contributors, author followers)
+Enrich via GitHub REST API (stars, forks, license, updated_at, contributors, author followers)
     │
     ▼
 Score (5-dimension weighted composite, 0-100)
@@ -87,13 +87,12 @@ class ToolItem(BaseModel):
     license: str | None = None
     language: str | None = None
     topics: list[str] = []
-    pushed_at: str | None = None
-    has_readme: bool = False
+    updated_at: str | None = None
+
     open_issues: int = 0
     closed_issues: int = 0
     contributors_count: int = 0
     author_followers: int = 0
-    is_official: bool = False
 
     # Classification
     tags: list[str] = []           # Descriptive keywords (from GitHub topics + extracted)
@@ -239,7 +238,7 @@ MAX_STARS and MAX_FORKS are computed from the dataset.
 ### Dimension 2: Recency (20%)
 
 ```
-age_days = (now - pushed_at).days
+age_days = (now - updated_at).days
 raw = e^(-0.005 * age_days)
 ```
 
@@ -274,23 +273,19 @@ Agent-native types (skill, mcp-server, subagent) score higher than generic repos
 
 ```
 has_license_score = 1.0 if license else 0.0
-has_readme_score = 1.0 if has_readme else 0.0
 issue_health = closed_issues / max(closed_issues + open_issues, 1)
 contributor_score = min(log1p(contributors_count) / log1p(20), 1.0)
 
-raw = 0.25 * has_license_score + 0.25 * has_readme_score + 0.25 * issue_health + 0.25 * contributor_score
+raw = 0.34 * has_license_score + 0.33 * issue_health + 0.33 * contributor_score
 ```
 
 ### Dimension 5: Author Credibility (15%)
 
 ```
-follower_score = min(log1p(author_followers) / log1p(10000), 1.0)
-official_bonus = 1.0 if is_official else 0.0
-
-raw = 0.6 * follower_score + 0.4 * official_bonus
+raw = min(log1p(author_followers) / log1p(10000), 1.0)
 ```
 
-Official orgs: `anthropics`, `modelcontextprotocol`, `openai`, `microsoft`, `google`, `cloudflare`, `vercel`.
+Pure follower-based signal. Official orgs naturally score high here due to large follower counts.
 
 ### Composite
 
