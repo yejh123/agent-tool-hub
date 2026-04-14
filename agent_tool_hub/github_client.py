@@ -27,12 +27,7 @@ def resolve_token() -> str:
     if token:
         return token
     try:
-        result = subprocess.run(
-            ["gh", "auth", "token"],
-            capture_output=True,
-            text=True,
-            check=True,
-        )
+        result = subprocess.run(["gh", "auth", "token"], capture_output=True, text=True, check=True)
         return result.stdout.strip()
     except (subprocess.CalledProcessError, FileNotFoundError) as exc:
         raise RuntimeError(
@@ -125,24 +120,45 @@ class GitHubClient:
         """Make a rate-limited GET request. Returns None on 404."""
         async with self._semaphore:
             await self._check_rate_limit(is_search=is_search)
-            for attempt in range(2):
+            for attempt in range(3):
                 try:
                     response = await client.get(url, headers=self.headers, timeout=15.0)
                     self._update_rate_limit(response)
                     if response.status_code == 404:
                         return None
+                    if response.status_code == 429:
+                        retry_after = int(response.headers.get("Retry-After", "60"))
+                        logger.warning(
+                            f"429 Rate limited, sleeping {retry_after}s: {url}"
+                        )
+                        await asyncio.sleep(retry_after)
+                        continue
                     if response.status_code == 403:
-                        logger.warning(f"403 Forbidden: {url}")
-                        await self._check_rate_limit(is_search=is_search)
+                        remaining = response.headers.get("X-RateLimit-Remaining")
+                        if remaining == "0":
+                            reset = float(
+                                response.headers.get("X-RateLimit-Reset", "0")
+                            )
+                            wait = max(0, reset - time.time()) + 1
+                            logger.warning(
+                                f"Rate limit exhausted, sleeping {wait:.0f}s: {url}"
+                            )
+                            await asyncio.sleep(wait)
+                            continue
+                        logger.warning(f"403 Forbidden (not rate limit): {url}")
                         return None
                     response.raise_for_status()
                     return response
                 except (httpx.TimeoutException, httpx.ConnectError) as exc:
-                    if attempt == 0:
-                        logger.warning(f"Transient error for {url}, retrying in 2s: {exc}")
-                        await asyncio.sleep(2)
+                    backoff = 2 ** (attempt + 1)
+                    if attempt < 2:
+                        logger.warning(
+                            f"Transient error for {url}, "
+                            f"retrying in {backoff}s (attempt {attempt + 1}/3): {exc}"
+                        )
+                        await asyncio.sleep(backoff)
                     else:
-                        logger.warning(f"Retry failed for {url}: {exc}")
+                        logger.warning(f"All retries failed for {url}: {exc}")
                         return None
                 except httpx.HTTPError as exc:
                     logger.warning(f"HTTP error for {url}: {exc}")
@@ -215,9 +231,7 @@ class GitHubClient:
             "followers": user_json.get("followers", 0),
         }
 
-    async def fetch_contributors_count(
-        self, full_name: str, client: httpx.AsyncClient
-    ) -> int:
+    async def fetch_contributors_count(self, full_name: str, client: httpx.AsyncClient) -> int:
         """Fetch contributor count for a repo (first page, per_page=1, check Link header)."""
         # WHY per_page=1: We don't need the contributor data, just the count.
         # GitHub's Link header includes `page=N` for the last page — that N
