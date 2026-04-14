@@ -14,10 +14,14 @@ Build a GitHub-based discovery tool that searches for high-quality agent tools (
 Single-pass async pipeline: Search → Classify → Extract → Dedup → Enrich → Score → Write JSON.
 
 ```
-GitHub Search API (23 queries)
+GitHub Search API (20 queries)
     │
     ▼
 Candidate repos (~3000-6000)
+    │
+    ├── Awesome repos (name starts with "awesome-")
+    │   → Parse README, extract linked GitHub repos
+    │   → Add to candidate pool
     │
     ▼
 Classify: standalone repo vs container repo
@@ -91,8 +95,8 @@ class ToolItem(BaseModel):
     is_official: bool = False
 
     # Classification
-    category: str = "uncategorized"
-    tags: list[str] = []
+    tags: list[str] = []           # Descriptive keywords (from GitHub topics + extracted)
+    platforms: list[str] = []      # Compatible agent platforms (claude-code, cursor, codex, etc.)
 
     # Scoring
     scores: dict[str, float] = {}  # per-dimension breakdown
@@ -105,7 +109,7 @@ class ToolItem(BaseModel):
 {
   "version": "2026-04-13",
   "total": 1234,
-  "categories": ["mcp-server", "claude-skill", "codex-skill", "agent-tool", "ai-skill", "llm-plugin"],
+  "item_types": ["skill", "hook", "command", "subagent", "mcp-server", "repo"],
   "items": [
     {
       "item_id": "search:modelcontextprotocol/servers:servers/src/postgres",
@@ -124,7 +128,8 @@ class ToolItem(BaseModel):
         "maintenance": 0.9,
         "credibility": 1.0
       },
-      "category": "mcp-server",
+      "tags": ["postgres", "database", "sql", "mcp"],
+      "platforms": ["claude-code", "cursor"],
       "..."
     }
   ]
@@ -138,35 +143,46 @@ class ToolItem(BaseModel):
 | # | Query |
 |---|-------|
 | 1 | `mcp-server in:name,topics` |
-| 2 | `claude-mcp in:name,description,topics` |
-| 3 | `model-context-protocol in:name,description,topics` |
-| 4 | `mcp in:topics language:python` |
-| 5 | `mcp in:topics language:typescript` |
-| 6 | `claude-skill in:name,description,topics` |
-| 7 | `claude-code in:topics` |
-| 8 | `agent-skill in:name,topics` |
-| 9 | `ai-agent-tool in:name,description,topics` |
-| 10 | `codex-skill in:name,description,topics` |
+| 2 | `model-context-protocol in:name,description,topics` |
+| 3 | `mcp in:topics language:python` |
+| 4 | `mcp in:topics language:typescript` |
+| 5 | `agent-tool in:name,description,topics` |
+| 6 | `agent-skill in:name,description,topics` |
+| 7 | `ai-agent-tool in:name,description,topics` |
+| 8 | `awesome-agent-skills in:name` |
+| 9 | `awesome-mcp in:name` |
+| 10 | `awesome-ai-tools in:name` |
 
 ### Extended queries (broader net):
 
 | # | Query |
 |---|-------|
 | 11 | `mcp-plugin in:name,description,topics` |
-| 12 | `claude-code-skill in:name,description,topics` |
-| 13 | `anthropic in:topics language:python stars:>20` |
-| 14 | `anthropic in:topics language:typescript stars:>20` |
+| 12 | `claude-code in:topics` |
+| 13 | `cursor-rules in:name,topics` |
+| 14 | `codex-skill in:name,description,topics` |
 | 15 | `agent-tools in:name,description,topics` |
 | 16 | `llm-tool in:name,description,topics` |
 | 17 | `llm-agent in:name,topics stars:>50` |
 | 18 | `ai-tools in:name,topics stars:>100` |
-| 19 | `cursor-skill in:name,topics` |
-| 20 | `windsurf-skill in:name,topics` |
-| 21 | `openclaw in:topics` |
-| 22 | `claude-code-hook in:name,description,topics` |
-| 23 | `awesome-mcp in:name` |
+| 19 | `openclaw in:topics` |
+| 20 | `claude-code-hook in:name,description,topics` |
 
 Each query fetches up to 3 pages (300 results), sorted by stars. 2-second delay between search calls (rate limit: 30/min).
+
+## Awesome Repo Parsing
+
+"Awesome" repos (like `VoltAgent/awesome-agent-skills`) are curated lists, not tools themselves. They serve as a **discovery source** — we parse their README to extract linked repos, then process those repos through the normal pipeline.
+
+Detection: any repo whose name starts with `awesome-`.
+
+Parsing strategy:
+1. Fetch the README via GitHub API (`GET /repos/{owner}/{repo}/readme`)
+2. Extract all GitHub repo URLs via regex: `https://github.com/([^/]+/[^/\s)]+)`
+3. Deduplicate extracted URLs
+4. Feed extracted repos into the enrichment pipeline as additional candidates
+
+This is cheap (1 API call per awesome repo to get the README) and dramatically expands coverage by leveraging community curation.
 
 ## Container Repo Detection
 
@@ -188,25 +204,24 @@ For containers, scan the Git Tree API (1 call) and match:
 
 A skill is a **directory**, not just the SKILL.md file. The `source_url` points to the directory.
 
-## Category Classification
+## Platform Detection
 
-Keyword-based classification of repos into categories:
+Infer compatible platforms from repo name, description, topics, and item_type:
 
 ```python
-CATEGORY_KEYWORDS = {
-    "mcp-server": ["mcp", "model-context-protocol", "mcp-server", "mcp-tool"],
-    "claude-skill": ["claude-skill", "claude-code-skill", "claude-tool"],
-    "codex-skill": ["codex", "codex-skill", "openclaw"],
-    "agent-tool": ["agent-tool", "ai-agent", "agent-framework", "crewai", "langchain"],
-    "ai-skill": ["ai-skill", "cursor-skill", "windsurf-skill"],
-    "llm-plugin": ["llm-tool", "llm-plugin", "llm-framework"],
+PLATFORM_KEYWORDS = {
+    "claude-code": ["claude-code", "claude-skill", "claude-hook"],
+    "cursor": ["cursor", "cursor-skill", "cursor-rule"],
+    "windsurf": ["windsurf", "windsurf-skill"],
+    "codex": ["codex", "codex-skill", "openclaw"],
+    "generic": [],  # fallback
 }
 ```
 
-Classification process:
-1. Match repo name + description + topics against keywords
-2. First match wins (categories ordered by specificity)
-3. Fallback: `"uncategorized"`
+- MCP servers get all platforms (protocol is platform-agnostic).
+- Skills detected via `SKILL.md` get `claude-code`; skills from other conventions get their respective platform.
+- A skill can belong to multiple platforms.
+- Items with no platform match get `generic`.
 
 ## Scoring Algorithm
 
@@ -238,20 +253,21 @@ raw = e^(-0.005 * age_days)
 ### Dimension 3: Relevance (25%)
 
 ```
-category_bonus = {
+type_bonus = {
+    "skill": 0.9,
     "mcp-server": 0.8,
-    "claude-skill": 0.9,
-    "codex-skill": 0.7,
-    "agent-tool": 0.7,
-    "ai-skill": 0.6,
-    "llm-plugin": 0.5,
-    "uncategorized": 0.3,
+    "subagent": 0.8,
+    "command": 0.7,
+    "hook": 0.7,
+    "repo": 0.5,
 }
 desc_quality = min(len(description) / 200, 1.0)
 topic_richness = min(len(topics) / 5, 1.0)
 
-raw = 0.5 * category_bonus + 0.3 * desc_quality + 0.2 * topic_richness
+raw = 0.5 * type_bonus + 0.3 * desc_quality + 0.2 * topic_richness
 ```
+
+Agent-native types (skill, mcp-server, subagent) score higher than generic repos.
 
 ### Dimension 4: Maintenance (15%)
 
@@ -310,11 +326,12 @@ Normalize names: lowercase, strip hyphens/underscores, collapse whitespace.
 
 | Phase | Calls | Notes |
 |-------|-------|-------|
-| Search | ~70 | 23 queries * 3 pages |
+| Search | ~60 | 20 queries * 3 pages |
+| Awesome READMEs | ~20 | 1 per awesome repo |
 | Tree scan | ~50 | 1 call per container repo |
-| Repo metadata | ~500 | 1 per unique repo (batched, 10 concurrent) |
+| Repo metadata | ~600 | 1 per unique repo (batched, 10 concurrent) |
 | User profiles | ~200 | 1 per unique author (for followers) |
-| **Total** | **~820** | Well within 5,000/hr limit |
+| **Total** | **~930** | Well within 5,000/hr limit |
 
 Rate limit strategy:
 - Track `X-RateLimit-Remaining` from response headers
@@ -337,7 +354,7 @@ agent-tool-hub/
 │   ├── config.py            # Queries, category keywords, official orgs, constants
 │   ├── github_client.py     # Async GitHub API wrapper
 │   ├── discovery.py         # Search orchestration + tree scanning
-│   ├── classifier.py        # Category classification + container detection
+│   ├── classifier.py        # Platform detection + container repo detection
 │   ├── dedup.py             # Deduplication logic
 │   ├── scorer.py            # 5-dimension scoring engine
 │   └── pipeline.py          # Orchestrator: end-to-end pipeline
@@ -350,7 +367,7 @@ python -m agent_tool_hub --output agent-tools.json [--stats]
 ```
 
 - `--output`: Output file path (default: `agent-tools.json`)
-- `--stats`: Print category/tier distribution after building
+- `--stats`: Print item_type/platform/tier distribution after building
 - Requires `GITHUB_TOKEN` environment variable (or `gh auth token` fallback)
 
 ### Dependencies
