@@ -309,21 +309,47 @@ async def discover_extra_repos(
 
 
 async def scan_container_repos(
-    gh: GitHubClient, repos: list[dict], client: httpx.AsyncClient, verbose: bool = False
+    gh: GitHubClient,
+    repos: list[dict],
+    client: httpx.AsyncClient,
+    verbose: bool = False,
+    checkpoint: PipelineCheckpoint | None = None,
 ) -> list[ToolItem]:
     """Scan container repos' trees to extract in-repo items."""
     container_repos = [r for r in repos if is_container_repo(r["full_name"])]
     logger.info(f"Scanning {len(container_repos)} container repos")
 
-    # Fetch all trees concurrently, preserving order for zip
-    tree_coros = [gh.fetch_tree(repo["full_name"], client=client) for repo in container_repos]
-    trees = await asyncio.gather(*tree_coros, return_exceptions=True)
+    # Key-based resume: load previously fetched trees
+    partial_trees: dict[str, list[dict] | None] = {}
+    if checkpoint:
+        partial_trees = checkpoint.load_partial("04_trees")
 
+    keys_to_fetch = [r["full_name"] for r in container_repos if r["full_name"] not in partial_trees]
+    logger.info(
+        f"Fetching {len(keys_to_fetch)} trees "
+        f"({len(partial_trees)} already cached)"
+    )
+
+    for batch_start in range(0, len(keys_to_fetch), BATCH_SIZE):
+        batch_keys = keys_to_fetch[batch_start:batch_start + BATCH_SIZE]
+        batch_coros = [gh.fetch_tree(key, client=client) for key in batch_keys]
+        results = await asyncio.gather(*batch_coros, return_exceptions=True)
+        for key, result in zip(batch_keys, results):
+            if isinstance(result, Exception):
+                logger.warning(f"Failed to fetch tree for {key}: {result}")
+                partial_trees[key] = None
+            else:
+                partial_trees[key] = result
+        if checkpoint:
+            checkpoint.save_partial("04_trees", partial_trees)
+
+    if checkpoint:
+        checkpoint.save("04_trees", partial_trees)
+
+    # Process trees into items
     all_items: list[ToolItem] = []
-    for repo, tree in zip(container_repos, trees, strict=True):
-        if isinstance(tree, Exception):
-            logger.warning(f"Failed to fetch tree for {repo['full_name']}: {tree}")
-            continue
+    for repo in container_repos:
+        tree = partial_trees.get(repo["full_name"])
         if tree is None:
             continue
         items = extract_items_from_tree(
