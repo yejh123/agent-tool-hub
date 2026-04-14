@@ -1,7 +1,6 @@
 """Search orchestration, awesome repo parsing, and tree scanning."""
 
 import asyncio
-import logging
 import re
 
 import httpx
@@ -10,8 +9,9 @@ from agent_tool_hub.classifier import is_container_repo
 from agent_tool_hub.config import CORE_QUERIES, EXTENDED_QUERIES, SEARCH_DELAY_SECONDS
 from agent_tool_hub.github_client import GitHubClient
 from agent_tool_hub.models import ItemType, ToolItem
+from agent_tool_hub.utils import get_logger
 
-logger = logging.getLogger(__name__)
+logger = get_logger(__name__)
 
 GITHUB_REPO_PATTERN = re.compile(r"https://github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)")
 

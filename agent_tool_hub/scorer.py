@@ -5,6 +5,9 @@ from datetime import UTC, datetime
 
 from agent_tool_hub.config import SCORING_WEIGHTS, TYPE_RELEVANCE_BONUS
 from agent_tool_hub.models import ToolItem
+from agent_tool_hub.utils import get_logger
+
+logger = get_logger(__name__)
 
 RECENCY_DECAY = 0.005
 

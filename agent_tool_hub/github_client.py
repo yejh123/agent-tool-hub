@@ -1,7 +1,6 @@
 """Async GitHub API client with rate limiting."""
 
 import asyncio
-import logging
 import os
 import re
 import subprocess
@@ -15,8 +14,9 @@ from agent_tool_hub.config import (
     MAX_PAGES_PER_QUERY,
     SEARCH_DELAY_SECONDS,
 )
+from agent_tool_hub.utils import get_logger
 
-logger = logging.getLogger(__name__)
+logger = get_logger(__name__)
 
 API_BASE = "https://api.github.com"
 

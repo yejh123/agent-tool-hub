@@ -1,7 +1,6 @@
 """End-to-end pipeline orchestrator."""
 
 import json
-import logging
 from collections import Counter
 from datetime import UTC, datetime
 from pathlib import Path
@@ -17,11 +16,12 @@ from agent_tool_hub.discovery import (
     load_extra_repos,
     scan_container_repos,
 )
-from agent_tool_hub.github_client import GitHubClient
+from agent_tool_hub.github_client import GitHubClient, resolve_token
 from agent_tool_hub.models import CatalogOutput, ToolItem
 from agent_tool_hub.scorer import score_items
+from agent_tool_hub.utils import get_logger
 
-logger = logging.getLogger(__name__)
+logger = get_logger(__name__)
 
 DEFAULT_OUTPUT = Path("agent-tools.json")
 
@@ -61,8 +61,6 @@ async def run_pipeline(
     extra_repos_path: str = "extra-repos.txt",
 ) -> list[ToolItem]:
     """Execute the full discovery-to-catalog pipeline."""
-    from agent_tool_hub.github_client import resolve_token
-
     token = resolve_token()
     gh = GitHubClient(token=token)
 

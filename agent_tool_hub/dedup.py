@@ -4,6 +4,9 @@ import re
 from collections import defaultdict
 
 from agent_tool_hub.models import ToolItem
+from agent_tool_hub.utils import get_logger
+
+logger = get_logger(__name__)
 
 
 def _normalize_name(name: str) -> str:
