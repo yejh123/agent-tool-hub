@@ -265,8 +265,7 @@ class ToolItem(BaseModel):
     updated_at: str | None = None
     topics: list[str] = Field(default_factory=list)
 
-    open_issues: int = 0
-    closed_issues: int = 0
+
     contributors_count: int = 0
     author_followers: int = 0
     # Classification
@@ -606,7 +605,6 @@ class GitHubClient:
             "language": raw.get("language"),
             "topics": raw.get("topics", []),
             "updated_at": raw.get("updated_at"),
-            "open_issues": raw.get("open_issues_count", 0),
             "owner_login": raw["owner"]["login"],
             "owner_type": raw["owner"]["type"],
         }
@@ -1127,10 +1125,8 @@ def _relevance(item: ToolItem) -> float:
 def _maintenance(item: ToolItem) -> float:
     """License, README, issue health, contributors."""
     has_license = 1.0 if item.license else 0.0
-    total_issues = item.closed_issues + item.open_issues
-    issue_health = item.closed_issues / max(total_issues, 1)
     contributor_score = min(math.log1p(item.contributors_count) / math.log1p(20), 1.0)
-    return 0.34 * has_license + 0.33 * issue_health + 0.33 * contributor_score
+    return 0.5 * has_license + 0.5 * contributor_score
 
 
 def _credibility(item: ToolItem) -> float:
@@ -1455,7 +1451,6 @@ def _repo_to_item(repo: dict) -> ToolItem:
         language=repo["language"],
         topics=topics,
         updated_at=repo["updated_at"],
-        open_issues=repo["open_issues"],
         tags=list(topics),
     )
 

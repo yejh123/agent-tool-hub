@@ -89,8 +89,7 @@ class ToolItem(BaseModel):
     topics: list[str] = []
     updated_at: str | None = None
 
-    open_issues: int = 0
-    closed_issues: int = 0
+
     contributors_count: int = 0
     author_followers: int = 0
 
@@ -252,10 +251,9 @@ Agent-native types (skill, mcp-server, subagent) score higher than generic repos
 
 ```
 has_license_score = 1.0 if license else 0.0
-issue_health = closed_issues / max(closed_issues + open_issues, 1)
 contributor_score = min(log1p(contributors_count) / log1p(20), 1.0)
 
-raw = 0.34 * has_license_score + 0.33 * issue_health + 0.33 * contributor_score
+raw = 0.5 * has_license_score + 0.5 * contributor_score
 ```
 
 ### Dimension 5: Author Credibility (15%)
