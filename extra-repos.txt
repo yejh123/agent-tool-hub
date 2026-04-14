@@ -1,0 +1,2 @@
+# Community-contributed repos — one owner/repo per line.
+# Submit a PR to add repos that search queries miss.
