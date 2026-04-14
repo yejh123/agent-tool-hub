@@ -135,6 +135,7 @@ async def run_pipeline(
     checkpoint = PipelineCheckpoint(cache_dir=Path(".cache"), ttl_hours=cache_ttl)
     if no_cache:
         checkpoint.clear()
+    checkpoint.cleanup_stale_tmp_files()
 
     async with httpx.AsyncClient() as client:
         # 1. Search GitHub
@@ -148,7 +149,9 @@ async def run_pipeline(
         if checkpoint.is_fresh("02_awesome_repos"):
             awesome_repos = checkpoint.load("02_awesome_repos")
         else:
-            awesome_repos = await discover_from_awesome(gh, repos, client=client, verbose=verbose)
+            awesome_repos = await discover_from_awesome(
+                gh, repos, client=client, verbose=verbose, checkpoint=checkpoint
+            )
             checkpoint.save("02_awesome_repos", awesome_repos)
         repos_with_awesome = repos + awesome_repos
 
@@ -159,7 +162,8 @@ async def run_pipeline(
             extra = checkpoint.load("03_all_repos")
         else:
             extra = await discover_extra_repos(
-                gh, extra_names, known, client=client, verbose=verbose
+                gh, extra_names, known, client=client, verbose=verbose,
+                checkpoint=checkpoint,
             )
             checkpoint.save("03_all_repos", extra)
         all_repos = repos_with_awesome + extra
@@ -171,7 +175,9 @@ async def run_pipeline(
             tree_items_dicts = checkpoint.load("04_tree_items")
             tree_items = [ToolItem(**d) for d in tree_items_dicts]
         else:
-            tree_items = await scan_container_repos(gh, all_repos, client=client, verbose=verbose)
+            tree_items = await scan_container_repos(
+                gh, all_repos, client=client, verbose=verbose, checkpoint=checkpoint
+            )
             checkpoint.save("04_tree_items", [t.model_dump() for t in tree_items])
 
         # 5. Combine and deduplicate
