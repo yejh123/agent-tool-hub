@@ -76,4 +76,11 @@ def score_items(items: list[ToolItem]) -> list[ToolItem]:
             1,
         )
 
+    quality_scores = [i.quality_score for i in items]
+    logger.debug(
+        f"Scoring complete: min={min(quality_scores):.1f}, "
+        f"max={max(quality_scores):.1f}, "
+        f"mean={sum(quality_scores) / len(quality_scores):.1f}"
+    )
+
     return items

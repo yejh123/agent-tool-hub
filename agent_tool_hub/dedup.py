@@ -27,6 +27,9 @@ def deduplicate(items: list[ToolItem]) -> list[ToolItem]:
         if existing is None or len(item.description) > len(existing.description):
             seen_within[key] = item
 
+    within_repo_removed = len(items) - len(seen_within)
+    logger.debug(f"Within-repo dedup removed {within_repo_removed} items")
+
     # Level 2: Cross-repo dedup
     groups: dict[tuple[str, str], list[ToolItem]] = defaultdict(list)
     for item in seen_within.values():
@@ -42,5 +45,8 @@ def deduplicate(items: list[ToolItem]) -> list[ToolItem]:
             merged_topics.update(other.topics)
         winner.topics = sorted(merged_topics)
         deduplicated_items.append(winner)
+
+    cross_repo_removed = len(seen_within) - len(deduplicated_items)
+    logger.debug(f"Cross-repo dedup removed {cross_repo_removed} items")
 
     return deduplicated_items

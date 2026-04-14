@@ -44,6 +44,7 @@ async def _enrich_items(
         repo_items.items(), desc="Enriching repos", disable=verbose,
     ):
         count = await gh.fetch_contributors_count(full_name, client=client)
+        logger.debug(f"Repo '{full_name}' has {count} contributors")
         for item in repo_group:
             item.contributors_count = count
 
@@ -53,7 +54,9 @@ async def _enrich_items(
     ))
     for owner in tqdm(unique_owners, desc="Enriching authors", disable=verbose):
         user = await gh.fetch_user(owner, client=client)
-        seen_owners[owner] = user["followers"] if user else 0
+        followers = user["followers"] if user else 0
+        seen_owners[owner] = followers
+        logger.debug(f"Author '{owner}' has {followers} followers")
 
     for item in items:
         owner = item.repo_full_name.split("/")[0]

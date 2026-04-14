@@ -153,6 +153,7 @@ async def discover_repos(
     for query in tqdm(all_queries, desc="Searching GitHub", disable=verbose):
         logger.info(f"Searching: {query}")
         repos = await gh.search_repos(query, client=client)
+        logger.debug(f"Query '{query}' returned {len(repos)} repos")
         for repo in repos:
             full_name = repo["full_name"]
             if full_name not in seen:
@@ -182,6 +183,7 @@ async def discover_from_awesome(
         if readme is None:
             continue
         linked = extract_github_repos_from_readme(readme)
+        logger.debug(f"Awesome repo '{repo['full_name']}' yielded {len(linked)} links")
         for full_name in linked:
             if full_name not in known_full_names:
                 extra_full_names.add(full_name)
@@ -251,6 +253,7 @@ async def scan_container_repos(
             repo_full_name=repo["full_name"],
             repo_html_url=repo["html_url"],
         )
+        logger.debug(f"Container '{repo['full_name']}' yielded {len(items)} items")
         for item in items:
             item.stars = repo["stars"]
             item.forks = repo["forks"]
