@@ -9,6 +9,7 @@ from pathlib import Path
 import httpx
 
 from agent_tool_hub.checkpoint import PipelineCheckpoint
+from agent_tool_hub.config import BATCH_SIZE
 from agent_tool_hub.dedup import deduplicate
 from agent_tool_hub.discovery import (
     discover_extra_repos,
@@ -33,6 +34,7 @@ async def _enrich_items(
     items: list[ToolItem],
     client: httpx.AsyncClient,
     verbose: bool = False,
+    checkpoint: PipelineCheckpoint | None = None,
 ) -> list[ToolItem]:
     """Enrich items with contributor count and author followers."""
     # Group items by repo
@@ -40,40 +42,81 @@ async def _enrich_items(
     for item in items:
         repo_items.setdefault(item.repo_full_name, []).append(item)
 
-    # Fetch all contributor counts concurrently
+    # Sub-phase A: Fetch contributor counts with incremental checkpointing
     repo_names = list(repo_items.keys())
-    contributor_coros = [
-        gh.fetch_contributors_count(full_name, client=client)
-        for full_name in repo_names
-    ]
-    contributor_counts = await asyncio.gather(*contributor_coros, return_exceptions=True)
 
-    for full_name, count in zip(repo_names, contributor_counts, strict=True):
-        if isinstance(count, Exception):
-            logger.warning(f"Failed to fetch contributors for {full_name}: {count}")
-            count = 0
+    partial_contributors: dict[str, int] = {}
+    if checkpoint:
+        partial_contributors = checkpoint.load_partial("06a_contributor_counts")
+
+    names_to_fetch = [n for n in repo_names if n not in partial_contributors]
+    logger.info(
+        f"Fetching {len(names_to_fetch)} contributor counts "
+        f"({len(partial_contributors)} already cached)"
+    )
+
+    for batch_start in range(0, len(names_to_fetch), BATCH_SIZE):
+        batch_keys = names_to_fetch[batch_start:batch_start + BATCH_SIZE]
+        batch_coros = [
+            gh.fetch_contributors_count(full_name, client=client)
+            for full_name in batch_keys
+        ]
+        results = await asyncio.gather(*batch_coros, return_exceptions=True)
+        for key, result in zip(batch_keys, results):
+            if isinstance(result, Exception):
+                logger.warning(f"Failed to fetch contributors for {key}: {result}")
+                partial_contributors[key] = 0
+            else:
+                partial_contributors[key] = result
+        if checkpoint:
+            checkpoint.save_partial("06a_contributor_counts", partial_contributors)
+
+    if checkpoint:
+        checkpoint.save("06a_contributor_counts", partial_contributors)
+
+    for full_name, count in partial_contributors.items():
         logger.debug(f"Repo '{full_name}' has {count} contributors")
-        for item in repo_items[full_name]:
+        for item in repo_items.get(full_name, []):
             item.contributors_count = count
 
-    # Fetch all author profiles concurrently
-    unique_owners = list(dict.fromkeys(item.repo_full_name.split("/")[0] for item in items))
-    user_coros = [gh.fetch_user(owner, client=client) for owner in unique_owners]
-    user_results = await asyncio.gather(*user_coros, return_exceptions=True)
+    # Sub-phase B: Fetch author profiles with incremental checkpointing
+    unique_owners = list(dict.fromkeys(
+        item.repo_full_name.split("/")[0] for item in items
+    ))
 
-    seen_owners: dict[str, int] = {}
-    for owner, user in zip(unique_owners, user_results, strict=True):
-        if isinstance(user, Exception):
-            logger.warning(f"Failed to fetch user {owner}: {user}")
-            followers = 0
-        else:
-            followers = user["followers"] if user else 0
-        seen_owners[owner] = followers
+    partial_authors: dict[str, int] = {}
+    if checkpoint:
+        partial_authors = checkpoint.load_partial("06b_author_profiles")
+
+    owners_to_fetch = [o for o in unique_owners if o not in partial_authors]
+    logger.info(
+        f"Fetching {len(owners_to_fetch)} author profiles "
+        f"({len(partial_authors)} already cached)"
+    )
+
+    for batch_start in range(0, len(owners_to_fetch), BATCH_SIZE):
+        batch_keys = owners_to_fetch[batch_start:batch_start + BATCH_SIZE]
+        batch_coros = [gh.fetch_user(owner, client=client) for owner in batch_keys]
+        results = await asyncio.gather(*batch_coros, return_exceptions=True)
+        for key, result in zip(batch_keys, results):
+            if isinstance(result, Exception):
+                logger.warning(f"Failed to fetch user {key}: {result}")
+                partial_authors[key] = 0
+            else:
+                followers = result["followers"] if result else 0
+                partial_authors[key] = followers
+        if checkpoint:
+            checkpoint.save_partial("06b_author_profiles", partial_authors)
+
+    if checkpoint:
+        checkpoint.save("06b_author_profiles", partial_authors)
+
+    for owner, followers in partial_authors.items():
         logger.debug(f"Author '{owner}' has {followers} followers")
 
     for item in items:
         owner = item.repo_full_name.split("/")[0]
-        item.author_followers = seen_owners[owner]
+        item.author_followers = partial_authors.get(owner, 0)
 
     return items
 
@@ -89,10 +132,7 @@ async def run_pipeline(
     token = resolve_token()
     gh = GitHubClient(token=token)
 
-    checkpoint = PipelineCheckpoint(
-        cache_dir=Path(".cache"),
-        ttl_hours=cache_ttl,
-    )
+    checkpoint = PipelineCheckpoint(cache_dir=Path(".cache"), ttl_hours=cache_ttl)
     if no_cache:
         checkpoint.clear()
 
@@ -149,7 +189,9 @@ async def run_pipeline(
             enriched_dicts = checkpoint.load("06_enriched_items")
             all_items = [ToolItem(**d) for d in enriched_dicts]
         else:
-            all_items = await _enrich_items(gh, all_items, client=client, verbose=verbose)
+            all_items = await _enrich_items(
+                gh, all_items, client=client, verbose=verbose, checkpoint=checkpoint
+            )
             checkpoint.save("06_enriched_items", [i.model_dump() for i in all_items])
 
         # 7. Score
