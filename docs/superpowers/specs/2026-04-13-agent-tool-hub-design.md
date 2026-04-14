@@ -96,7 +96,6 @@ class ToolItem(BaseModel):
 
     # Classification
     tags: list[str] = []           # Descriptive keywords (from GitHub topics + extracted)
-    platforms: list[str] = []      # Compatible agent platforms (claude-code, cursor, codex, etc.)
 
     # Scoring
     scores: dict[str, float] = {}  # per-dimension breakdown
@@ -129,7 +128,6 @@ class ToolItem(BaseModel):
         "credibility": 1.0
       },
       "tags": ["postgres", "database", "sql", "mcp"],
-      "platforms": ["claude-code", "cursor"],
       "..."
     }
   ]
@@ -203,25 +201,6 @@ For containers, scan the Git Tree API (1 call) and match:
 | `plugins/*/` | recurse for nested items |
 
 A skill is a **directory**, not just the SKILL.md file. The `source_url` points to the directory.
-
-## Platform Detection
-
-Infer compatible platforms from repo name, description, topics, and item_type:
-
-```python
-PLATFORM_KEYWORDS = {
-    "claude-code": ["claude-code", "claude-skill", "claude-hook"],
-    "cursor": ["cursor", "cursor-skill", "cursor-rule"],
-    "windsurf": ["windsurf", "windsurf-skill"],
-    "codex": ["codex", "codex-skill", "openclaw"],
-    "generic": [],  # fallback
-}
-```
-
-- MCP servers get all platforms (protocol is platform-agnostic).
-- Skills detected via `SKILL.md` get `claude-code`; skills from other conventions get their respective platform.
-- A skill can belong to multiple platforms.
-- Items with no platform match get `generic`.
 
 ## Scoring Algorithm
 
@@ -350,7 +329,7 @@ agent-tool-hub/
 │   ├── config.py            # Queries, category keywords, official orgs, constants
 │   ├── github_client.py     # Async GitHub API wrapper
 │   ├── discovery.py         # Search orchestration + tree scanning
-│   ├── classifier.py        # Platform detection + container repo detection
+│   ├── classifier.py        # Container repo detection
 │   ├── dedup.py             # Deduplication logic
 │   ├── scorer.py            # 5-dimension scoring engine
 │   └── pipeline.py          # Orchestrator: end-to-end pipeline
@@ -363,7 +342,7 @@ python -m agent_tool_hub --output agent-tools.json [--stats]
 ```
 
 - `--output`: Output file path (default: `agent-tools.json`)
-- `--stats`: Print item_type/platform/tier distribution after building
+- `--stats`: Print item_type/tier distribution after building
 - Requires `GITHUB_TOKEN` environment variable (or `gh auth token` fallback)
 
 ### Dependencies

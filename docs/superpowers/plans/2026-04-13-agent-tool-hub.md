@@ -17,10 +17,10 @@ agent_tool_hub/
 ├── __init__.py          # Package marker
 ├── __main__.py          # CLI entry point (argparse)
 ├── models.py            # ItemType enum, ToolItem model, CatalogOutput model
-├── config.py            # Search queries, platform keywords, constants
+├── config.py            # Search queries, constants
 ├── github_client.py     # Async GitHub API wrapper with rate limiting
 ├── discovery.py         # Search orchestration, awesome repo parsing, tree scanning
-├── classifier.py        # Platform detection, container repo detection
+├── classifier.py        # Container repo detection
 ├── dedup.py             # Two-level deduplication
 ├── scorer.py            # 5-dimension scoring engine
 └── pipeline.py          # End-to-end orchestrator
@@ -168,7 +168,6 @@ def test_tool_item_minimal():
     assert item.stars == 0
     assert item.path_in_repo is None
     assert item.tags == []
-    assert item.platforms == []
     assert item.quality_score == 0.0
 
 
@@ -186,7 +185,6 @@ def test_tool_item_with_metadata():
         forks=200,
         license="MIT",
         tags=["postgres", "database"],
-        platforms=["claude-code", "cursor"],
     )
     assert item.stars == 5000
     assert item.path_in_repo == "servers/postgres"
@@ -273,10 +271,6 @@ class ToolItem(BaseModel):
     author_followers: int = 0
     # Classification
     tags: list[str] = Field(default_factory=list, description="Descriptive keywords")
-    platforms: list[str] = Field(
-        default_factory=list, description="Compatible agent platforms"
-    )
-
     # Scoring
     scores: dict[str, float] = Field(
         default_factory=dict, description="Per-dimension score breakdown"
@@ -334,7 +328,6 @@ from agent_tool_hub.config import (
     KNOWN_CONTAINER_REPOS,
     MAX_CONCURRENT_REQUESTS,
     MAX_PAGES_PER_QUERY,
-    PLATFORM_KEYWORDS,
     SEARCH_DELAY_SECONDS,
 )
 
@@ -345,13 +338,6 @@ def test_core_queries_not_empty():
 
 def test_extended_queries_not_empty():
     assert len(EXTENDED_QUERIES) == 10
-
-
-def test_platform_keywords_has_expected_platforms():
-    assert "claude-code" in PLATFORM_KEYWORDS
-    assert "cursor" in PLATFORM_KEYWORDS
-    assert "codex" in PLATFORM_KEYWORDS
-    assert "generic" in PLATFORM_KEYWORDS
 
 
 def test_constants_are_reasonable():
@@ -403,14 +389,6 @@ EXTENDED_QUERIES = [
     "claude-code-hook in:name,description,topics",
 ]
 
-PLATFORM_KEYWORDS: dict[str, list[str]] = {
-    "claude-code": ["claude-code", "claude-skill", "claude-hook"],
-    "cursor": ["cursor", "cursor-skill", "cursor-rule"],
-    "windsurf": ["windsurf", "windsurf-skill"],
-    "codex": ["codex", "codex-skill", "openclaw"],
-    "generic": [],
-}
-
 CONTAINER_NAME_PATTERNS = ["skills", "awesome", "plugins", "hooks", "templates"]
 
 KNOWN_CONTAINER_REPOS = frozenset({
@@ -447,7 +425,7 @@ RATE_LIMIT_BUFFER = 100
 python -m pytest tests/test_config.py -v
 ```
 
-Expected: all 4 tests PASS.
+Expected: all 3 tests PASS.
 
 - [ ] **Step 5: Commit**
 
@@ -768,7 +746,7 @@ git commit -m "feat: add async GitHub API client with rate limiting"
 
 ---
 
-### Task 5: Classifier (platform detection + container detection)
+### Task 5: Classifier (container repo detection)
 
 **Files:**
 - Create: `agent_tool_hub/classifier.py`
@@ -779,50 +757,7 @@ git commit -m "feat: add async GitHub API client with rate limiting"
 Create `tests/test_classifier.py`:
 
 ```python
-from agent_tool_hub.classifier import detect_platforms, is_container_repo
-from agent_tool_hub.models import ItemType
-
-
-def test_mcp_server_gets_all_platforms():
-    platforms = detect_platforms(
-        item_type=ItemType.MCP_SERVER,
-        name="postgres-mcp",
-        description="A postgres MCP server",
-        topics=["mcp"],
-    )
-    assert "claude-code" in platforms
-    assert "cursor" in platforms
-    assert "codex" in platforms
-
-
-def test_claude_skill_detected():
-    platforms = detect_platforms(
-        item_type=ItemType.SKILL,
-        name="claude-skill-test",
-        description="A claude-code skill",
-        topics=["claude-code"],
-    )
-    assert "claude-code" in platforms
-
-
-def test_cursor_skill_detected():
-    platforms = detect_platforms(
-        item_type=ItemType.SKILL,
-        name="cursor-rule-set",
-        description="Rules for cursor",
-        topics=["cursor"],
-    )
-    assert "cursor" in platforms
-
-
-def test_no_platform_gets_generic():
-    platforms = detect_platforms(
-        item_type=ItemType.REPO,
-        name="my-tool",
-        description="A generic tool",
-        topics=[],
-    )
-    assert platforms == ["generic"]
+from agent_tool_hub.classifier import is_container_repo
 
 
 def test_is_container_repo_by_name():
@@ -852,39 +787,12 @@ Expected: FAIL — `ModuleNotFoundError`
 Create `agent_tool_hub/classifier.py`:
 
 ```python
-"""Platform detection and container repo classification."""
+"""Container repo detection."""
 
 from agent_tool_hub.config import (
     CONTAINER_NAME_PATTERNS,
     KNOWN_CONTAINER_REPOS,
-    PLATFORM_KEYWORDS,
 )
-from agent_tool_hub.models import ItemType
-
-ALL_AGENT_PLATFORMS = [p for p in PLATFORM_KEYWORDS if p != "generic"]
-
-
-def detect_platforms(
-    item_type: ItemType,
-    name: str,
-    description: str,
-    topics: list[str],
-) -> list[str]:
-    """Infer compatible agent platforms from item metadata."""
-    if item_type == ItemType.MCP_SERVER:
-        return list(ALL_AGENT_PLATFORMS)
-
-    searchable = f"{name} {description} {' '.join(topics)}".lower()
-    matched = []
-    for platform, keywords in PLATFORM_KEYWORDS.items():
-        if platform == "generic":
-            continue
-        for keyword in keywords:
-            if keyword in searchable:
-                matched.append(platform)
-                break
-
-    return matched if matched else ["generic"]
 
 
 def is_container_repo(full_name: str) -> bool:
@@ -901,13 +809,13 @@ def is_container_repo(full_name: str) -> bool:
 python -m pytest tests/test_classifier.py -v
 ```
 
-Expected: all 7 tests PASS.
+Expected: all 3 tests PASS.
 
 - [ ] **Step 5: Commit**
 
 ```bash
 git add agent_tool_hub/classifier.py tests/test_classifier.py
-git commit -m "feat: add platform detection and container repo classification"
+git commit -m "feat: add container repo detection"
 ```
 
 ---
@@ -1422,7 +1330,7 @@ import re
 
 import httpx
 
-from agent_tool_hub.classifier import detect_platforms, is_container_repo
+from agent_tool_hub.classifier import is_container_repo
 from agent_tool_hub.config import (
     CORE_QUERIES,
     EXTENDED_QUERIES,
@@ -1496,12 +1404,6 @@ def extract_items_from_tree(
                 name = name.split(".")[0]  # strip extension
 
             source_url = f"{repo_html_url}/tree/{default_branch}/{item_path}"
-            platforms = detect_platforms(
-                item_type=item_type,
-                name=name,
-                description="",
-                topics=[],
-            )
 
             items.append(ToolItem(
                 item_id=f"tree:{repo_full_name}:{item_path}",
@@ -1512,7 +1414,6 @@ def extract_items_from_tree(
                 source_url=source_url,
                 repo_full_name=repo_full_name,
                 path_in_repo=item_path,
-                platforms=platforms,
             ))
             break
 
@@ -1540,13 +1441,6 @@ def _repo_to_item(repo: dict) -> ToolItem:
     else:
         item_type = ItemType.REPO
 
-    platforms = detect_platforms(
-        item_type=item_type,
-        name=name,
-        description=description,
-        topics=topics,
-    )
-
     return ToolItem(
         item_id=f"search:{full_name}:{name}",
         item_type=item_type,
@@ -1563,7 +1457,6 @@ def _repo_to_item(repo: dict) -> ToolItem:
         updated_at=repo["updated_at"],
         open_issues=repo["open_issues"],
         tags=list(topics),
-        platforms=platforms,
     )
 
 
@@ -1847,10 +1740,6 @@ def _write_catalog(items: list[ToolItem], output_path: Path) -> None:
 def print_stats(items: list[ToolItem]) -> None:
     """Print distribution statistics."""
     type_counts = Counter(i.item_type.value for i in items)
-    platform_counts: Counter[str] = Counter()
-    for item in items:
-        for p in item.platforms:
-            platform_counts[p] += 1
 
     tier_counts: Counter[str] = Counter()
     for item in items:
@@ -1872,10 +1761,6 @@ def print_stats(items: list[ToolItem]) -> None:
     print("\nBy item type:")
     for t, count in type_counts.most_common():
         print(f"  {t:15} {count:5}")
-
-    print("\nBy platform:")
-    for p, count in platform_counts.most_common():
-        print(f"  {p:15} {count:5}")
 
     print("\nBy quality tier:")
     for tier in ["Excellent (90-100)", "Good (75-89)", "Fair (60-74)", "Risky (40-59)", "Poor (<40)"]:
@@ -1929,7 +1814,7 @@ def main() -> None:
     parser.add_argument(
         "--stats",
         action="store_true",
-        help="Print item type/platform/tier distribution after building",
+        help="Print item type/tier distribution after building",
     )
     parser.add_argument(
         "--extra-repos",
