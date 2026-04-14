@@ -76,6 +76,7 @@ class ToolItem(BaseModel):
     item_type: ItemType
     name: str
     description: str
+    author: str               # GitHub owner/org login
     source_url: str           # exact GitHub URL (repo or tree path)
     repo_full_name: str       # "owner/repo"
     path_in_repo: str | None  # e.g. "skills/algorithmic-art" (None for standalone)
