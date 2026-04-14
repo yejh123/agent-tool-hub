@@ -84,6 +84,12 @@ class GitHubClient:
 
     async def _check_rate_limit(self, *, is_search: bool = False) -> None:
         """Sleep if we're close to the rate limit."""
+        # WHY separate pools: GitHub has two independent rate limit pools.
+        # Search API: 30 requests/min. Core API: 5000 requests/hr.
+        # We track each separately via the X-RateLimit-Resource header.
+        # Buffer of 2 for search (tight pool), 50 for core (large pool).
+        # The `+ 1` second on sleep adds a guard buffer so we don't
+        # fire a request at the exact reset second and get 403'd.
         if is_search:
             remaining = self._search_remaining
             reset = self._search_reset
@@ -203,6 +209,9 @@ class GitHubClient:
         self, full_name: str, *, client: httpx.AsyncClient
     ) -> int:
         """Fetch contributor count for a repo (first page, per_page=1, check Link header)."""
+        # WHY per_page=1: We don't need the contributor data, just the count.
+        # GitHub's Link header includes `page=N` for the last page — that N
+        # equals the total contributor count. This avoids fetching all pages.
         url = f"{API_BASE}/repos/{full_name}/contributors?per_page=1&anon=true"
         response = await self.get(url, client=client)
         if response is None:

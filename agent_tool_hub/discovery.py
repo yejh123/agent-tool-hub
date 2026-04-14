@@ -69,7 +69,11 @@ def extract_items_from_tree(
             name = match.group(1)
 
             if item_type == ItemType.SKILL:
-                # Skill is directory-level; deduplicate by directory
+                # WHY directory-level dedup: SKILL.md is a marker file;
+                # the directory (which may contain many files like helper.py,
+                # config.json) is the atomic item. We deduplicate by
+                # directory path so a skill with multiple files isn't
+                # counted multiple times.
                 skill_dir = path.rsplit("/SKILL.md", 1)[0]
                 if skill_dir in found_skills:
                     continue
@@ -106,7 +110,9 @@ def _repo_to_item(repo: dict) -> ToolItem:
     description = repo["description"]
     topics = repo["topics"]
 
-    # Determine item_type from topics/name
+    # WHY this priority order: MCP_SERVER is checked first because
+    # "agent" substring would otherwise match MCP repos that mention
+    # "agent" in their description. More specific patterns first.
     searchable = f"{name} {description} {' '.join(topics)}".lower()
     if any(kw in searchable for kw in ("mcp-server", "mcp server", "model-context-protocol")):
         item_type = ItemType.MCP_SERVER

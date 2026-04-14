@@ -9,7 +9,7 @@ from agent_tool_hub.utils import get_logger
 
 logger = get_logger(__name__)
 
-RECENCY_DECAY = 0.005
+RECENCY_DECAY = 0.005  # 50% score at ~139 days (ln(2) / 0.005)
 
 
 def _popularity(item: ToolItem, max_stars: int, max_forks: int) -> float:
@@ -34,20 +34,22 @@ def _recency(item: ToolItem) -> float:
 def _relevance(item: ToolItem) -> float:
     """Item type bonus + description quality + topic richness."""
     type_bonus = TYPE_RELEVANCE_BONUS.get(item.item_type.value, 0.5)
-    desc_quality = min(len(item.description) / 200, 1.0)
-    topic_richness = min(len(item.topics) / 5, 1.0)
+    desc_quality = min(len(item.description) / 200, 1.0)  # 200 chars = full description score
+    topic_richness = min(len(item.topics) / 5, 1.0)  # 5 topics = rich topic coverage
     return 0.5 * type_bonus + 0.3 * desc_quality + 0.2 * topic_richness
 
 
 def _maintenance(item: ToolItem) -> float:
     """License and contributors."""
     has_license = 1.0 if item.license else 0.0
+    # 20 = contributor saturation point
     contributor_score = min(math.log1p(item.contributors_count) / math.log1p(20), 1.0)
     return 0.5 * has_license + 0.5 * contributor_score
 
 
 def _credibility(item: ToolItem) -> float:
     """Author follower-based credibility."""
+    # 10000 = follower saturation point
     return min(math.log1p(item.author_followers) / math.log1p(10000), 1.0)
 
 
