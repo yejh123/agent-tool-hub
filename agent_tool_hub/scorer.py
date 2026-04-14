@@ -27,7 +27,8 @@ def _recency(item: ToolItem) -> float:
         pushed = datetime.fromisoformat(item.updated_at.replace("Z", "+00:00"))
         age_days = (datetime.now(tz=UTC) - pushed).days
         return math.exp(-RECENCY_DECAY * max(age_days, 0))
-    except (ValueError, TypeError):
+    except (ValueError, TypeError) as exc:
+        logger.debug(f"Failed to parse updated_at '{item.updated_at}' for {item.item_id}: {exc}")
         return 0.0
 
 

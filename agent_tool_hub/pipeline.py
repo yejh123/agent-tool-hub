@@ -116,9 +116,13 @@ def _write_catalog(items: list[ToolItem], output_path: Path) -> None:
         item_types=item_types,
         items=items,
     )
-    output_path.write_text(
-        json.dumps(catalog.model_dump(), indent=2, ensure_ascii=False) + "\n"
-    )
+    try:
+        output_path.write_text(
+            json.dumps(catalog.model_dump(), indent=2, ensure_ascii=False) + "\n"
+        )
+    except OSError as exc:
+        logger.error(f"Failed to write catalog to {output_path}: {exc}")
+        raise
     logger.info(f"Wrote {len(items)} items to {output_path}")
 
 

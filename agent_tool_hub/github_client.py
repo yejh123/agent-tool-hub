@@ -125,20 +125,29 @@ class GitHubClient:
         """Make a rate-limited GET request. Returns None on 404."""
         async with self._semaphore:
             await self._check_rate_limit(is_search=is_search)
-            try:
-                response = await client.get(url, headers=self.headers, timeout=15.0)
-                self._update_rate_limit(response)
-                if response.status_code == 404:
+            for attempt in range(2):
+                try:
+                    response = await client.get(url, headers=self.headers, timeout=15.0)
+                    self._update_rate_limit(response)
+                    if response.status_code == 404:
+                        return None
+                    if response.status_code == 403:
+                        logger.warning(f"403 Forbidden: {url}")
+                        await self._check_rate_limit(is_search=is_search)
+                        return None
+                    response.raise_for_status()
+                    return response
+                except (httpx.TimeoutException, httpx.ConnectError) as exc:
+                    if attempt == 0:
+                        logger.warning(f"Transient error for {url}, retrying in 2s: {exc}")
+                        await asyncio.sleep(2)
+                    else:
+                        logger.warning(f"Retry failed for {url}: {exc}")
+                        return None
+                except httpx.HTTPError as exc:
+                    logger.warning(f"HTTP error for {url}: {exc}")
                     return None
-                if response.status_code == 403:
-                    logger.warning(f"403 Forbidden: {url}")
-                    await self._check_rate_limit(is_search=is_search)
-                    return None
-                response.raise_for_status()
-                return response
-            except httpx.HTTPError as exc:
-                logger.warning(f"HTTP error for {url}: {exc}")
-                return None
+            return None
 
     async def search_repos(self, query: str, *, client: httpx.AsyncClient) -> list[dict]:
         """Search GitHub repos. Returns parsed repo dicts across all pages."""
@@ -190,7 +199,8 @@ class GitHubClient:
                 if response.status_code != 200:
                     return None
                 return response.text
-            except httpx.HTTPError:
+            except httpx.HTTPError as exc:
+                logger.warning(f"HTTP error fetching README for {full_name}: {exc}")
                 return None
 
     async def fetch_user(self, username: str, *, client: httpx.AsyncClient) -> dict | None:

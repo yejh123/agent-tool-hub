@@ -198,7 +198,7 @@ def load_extra_repos(path: str = "extra-repos.txt") -> list[str]:
     try:
         with open(path) as f:
             lines = f.readlines()
-    except FileNotFoundError:
+    except OSError:
         return []
     repo_names = []
     for line in lines:
