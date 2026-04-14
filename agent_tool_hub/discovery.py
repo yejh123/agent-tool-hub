@@ -11,7 +11,7 @@ from agent_tool_hub.classifier import is_container_repo
 from agent_tool_hub.config import BATCH_SIZE, CORE_QUERIES, EXTENDED_QUERIES, SEARCH_DELAY_SECONDS
 from agent_tool_hub.github_client import GitHubClient
 from agent_tool_hub.models import ItemType, ToolItem
-from agent_tool_hub.utils import gather_batched, get_logger
+from agent_tool_hub.utils import get_logger
 
 logger = get_logger(__name__)
 
@@ -272,14 +272,40 @@ async def discover_extra_repos(
     known: set[str],
     client: httpx.AsyncClient,
     verbose: bool = False,
+    checkpoint: PipelineCheckpoint | None = None,
 ) -> list[dict]:
     """Fetch metadata for community-contributed repos not already known."""
-    names_to_fetch = [n for n in extra_names if n not in known]
-    if not names_to_fetch:
+    names_to_check = [n for n in extra_names if n not in known]
+    if not names_to_check:
         return []
-    repo_coros = [gh.fetch_repo(full_name, client=client) for full_name in names_to_fetch]
-    fetched_repos = await gather_batched(repo_coros)
-    return [r for r in fetched_repos if r is not None]
+
+    partial_repos: dict[str, dict | None] = {}
+    if checkpoint:
+        partial_repos = checkpoint.load_partial("03_extra_repos")
+
+    names_to_fetch = [n for n in names_to_check if n not in partial_repos]
+    logger.info(
+        f"Fetching {len(names_to_fetch)} extra repos "
+        f"({len(partial_repos)} already cached)"
+    )
+
+    for batch_start in range(0, len(names_to_fetch), BATCH_SIZE):
+        batch_keys = names_to_fetch[batch_start:batch_start + BATCH_SIZE]
+        batch_coros = [gh.fetch_repo(key, client=client) for key in batch_keys]
+        results = await asyncio.gather(*batch_coros, return_exceptions=True)
+        for key, result in zip(batch_keys, results):
+            if isinstance(result, Exception):
+                logger.warning(f"Failed to fetch repo {key}: {result}")
+                partial_repos[key] = None
+            else:
+                partial_repos[key] = result
+        if checkpoint:
+            checkpoint.save_partial("03_extra_repos", partial_repos)
+
+    if checkpoint:
+        checkpoint.save("03_extra_repos", partial_repos)
+
+    return [r for r in partial_repos.values() if r is not None]
 
 
 async def scan_container_repos(
