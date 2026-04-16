@@ -1,16 +1,16 @@
 from agent_tool_hub.dedup import deduplicate
-from agent_tool_hub.models import ItemType, ToolItem
+from agent_tool_hub.models import AgentExtensionItem, AgentExtensionType
 
 
 def _make_item(
     name: str,
     repo: str = "owner/repo",
-    item_type: ItemType = ItemType.SKILL,
+    item_type: AgentExtensionType = AgentExtensionType.SKILL,
     stars: int = 0,
     description: str = "desc",
     topics: list[str] | None = None,
-) -> ToolItem:
-    return ToolItem(
+) -> AgentExtensionItem:
+    return AgentExtensionItem(
         item_id=f"test:{repo}:{name}",
         item_type=item_type,
         name=name,
@@ -70,8 +70,8 @@ def test_normalization_strips_hyphens():
 
 def test_different_types_not_deduped():
     items = [
-        _make_item("test", item_type=ItemType.SKILL),
-        _make_item("test", item_type=ItemType.HOOK),
+        _make_item("test", item_type=AgentExtensionType.SKILL),
+        _make_item("test", item_type=AgentExtensionType.HOOK),
     ]
     result = deduplicate(items)
     assert len(result) == 2

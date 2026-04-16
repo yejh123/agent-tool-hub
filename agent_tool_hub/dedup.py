@@ -3,7 +3,7 @@
 import re
 from collections import defaultdict
 
-from agent_tool_hub.models import ToolItem
+from agent_tool_hub.models import AgentExtensionItem
 from agent_tool_hub.utils import get_logger
 
 logger = get_logger(__name__)
@@ -17,10 +17,10 @@ def _normalize_name(name: str) -> str:
     return name
 
 
-def deduplicate(items: list[ToolItem]) -> list[ToolItem]:
+def deduplicate(items: list[AgentExtensionItem]) -> list[AgentExtensionItem]:
     """Two-level dedup: within-repo then cross-repo."""
     # Level 1: Within-repo dedup
-    seen_within: dict[tuple[str, str, str], ToolItem] = {}
+    seen_within: dict[tuple[str, str, str], AgentExtensionItem] = {}
     for item in items:
         key = (_normalize_name(item.name), item.item_type, item.repo_full_name)
         existing = seen_within.get(key)
@@ -31,7 +31,7 @@ def deduplicate(items: list[ToolItem]) -> list[ToolItem]:
     logger.debug(f"Within-repo dedup removed {within_repo_removed} items")
 
     # Level 2: Cross-repo dedup
-    groups: dict[tuple[str, str], list[ToolItem]] = defaultdict(list)
+    groups: dict[tuple[str, str], list[AgentExtensionItem]] = defaultdict(list)
     for item in seen_within.values():
         key = (_normalize_name(item.name), item.item_type)
         groups[key].append(item)

@@ -1,8 +1,15 @@
 __pycache__/
+
 *.pyc
 *.egg-info/
+.DS_Store
+.cache/
 .venv/
 .pytest_cache/
 dist/
 build/
-.cache/
+
+logs/
+docs/
+
+agent-tools.json

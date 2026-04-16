@@ -10,15 +10,21 @@ from urllib.parse import quote_plus
 import httpx
 
 from agent_tool_hub.config import (
+    API_BASE,
+    CORE_RATE_LIMIT_BUFFER,
+    DEFAULT_RETRY_AFTER_SECONDS,
+    GITHUB_API_VERSION,
     MAX_CONCURRENT_REQUESTS,
     MAX_PAGES_PER_QUERY,
+    MAX_RETRIES,
+    REQUEST_TIMEOUT_SECONDS,
     SEARCH_DELAY_SECONDS,
+    SEARCH_PER_PAGE,
+    SEARCH_RATE_LIMIT_BUFFER,
 )
 from agent_tool_hub.utils import get_logger
 
 logger = get_logger(__name__)
-
-API_BASE = "https://api.github.com"
 
 
 def resolve_token() -> str:
@@ -44,7 +50,7 @@ class GitHubClient:
         self.headers = {
             "Authorization": f"Bearer {token}",
             "Accept": "application/vnd.github+json",
-            "X-GitHub-Api-Version": "2022-11-28",
+            "X-GitHub-Api-Version": GITHUB_API_VERSION,
         }
         self._core_remaining: int | None = None
         self._core_reset: float | None = None
@@ -57,7 +63,7 @@ class GitHubClient:
         encoded = quote_plus(query)
         return (
             f"{API_BASE}/search/repositories"
-            f"?q={encoded}&per_page=100&page={page}&sort=stars&order=desc"
+            f"?q={encoded}&per_page={SEARCH_PER_PAGE}&page={page}&sort=stars&order=desc"
         )
 
     def parse_repo_data(self, raw: dict) -> dict:
@@ -74,6 +80,7 @@ class GitHubClient:
             "language": raw.get("language"),
             "topics": raw.get("topics", []),
             "updated_at": raw.get("updated_at"),
+            "created_at": raw.get("created_at"),
             "owner_login": raw["owner"]["login"],
         }
 
@@ -88,11 +95,11 @@ class GitHubClient:
         if is_search:
             remaining = self._search_remaining
             reset = self._search_reset
-            buffer = 2
+            buffer = SEARCH_RATE_LIMIT_BUFFER
         else:
             remaining = self._core_remaining
             reset = self._core_reset
-            buffer = 50
+            buffer = CORE_RATE_LIMIT_BUFFER
         if remaining is not None and remaining < buffer:
             wait = max(0, (reset or 0) - time.time()) + 1
             logger.warning(f"Rate limit low ({remaining}), sleeping {wait:.0f}s")
@@ -120,29 +127,27 @@ class GitHubClient:
         """Make a rate-limited GET request. Returns None on 404."""
         async with self._semaphore:
             await self._check_rate_limit(is_search=is_search)
-            for attempt in range(3):
+            for attempt in range(MAX_RETRIES):
                 try:
-                    response = await client.get(url, headers=self.headers, timeout=15.0)
+                    response = await client.get(
+                        url, headers=self.headers, timeout=REQUEST_TIMEOUT_SECONDS
+                    )
                     self._update_rate_limit(response)
                     if response.status_code == 404:
                         return None
                     if response.status_code == 429:
-                        retry_after = int(response.headers.get("Retry-After", "60"))
-                        logger.warning(
-                            f"429 Rate limited, sleeping {retry_after}s: {url}"
+                        retry_after = int(
+                            response.headers.get("Retry-After", str(DEFAULT_RETRY_AFTER_SECONDS))
                         )
+                        logger.warning(f"429 Rate limited, sleeping {retry_after}s: {url}")
                         await asyncio.sleep(retry_after)
                         continue
                     if response.status_code == 403:
                         remaining = response.headers.get("X-RateLimit-Remaining")
                         if remaining == "0":
-                            reset = float(
-                                response.headers.get("X-RateLimit-Reset", "0")
-                            )
+                            reset = float(response.headers.get("X-RateLimit-Reset", "0"))
                             wait = max(0, reset - time.time()) + 1
-                            logger.warning(
-                                f"Rate limit exhausted, sleeping {wait:.0f}s: {url}"
-                            )
+                            logger.warning(f"Rate limit exhausted, sleeping {wait:.0f}s: {url}")
                             await asyncio.sleep(wait)
                             continue
                         logger.warning(f"403 Forbidden (not rate limit): {url}")
@@ -151,10 +156,10 @@ class GitHubClient:
                     return response
                 except (httpx.TimeoutException, httpx.ConnectError) as exc:
                     backoff = 2 ** (attempt + 1)
-                    if attempt < 2:
+                    if attempt < MAX_RETRIES - 1:
                         logger.warning(
                             f"Transient error for {url}, "
-                            f"retrying in {backoff}s (attempt {attempt + 1}/3): {exc}"
+                            f"retrying in {backoff}s (attempt {attempt + 1}/{MAX_RETRIES}): {exc}"
                         )
                         await asyncio.sleep(backoff)
                     else:
@@ -179,7 +184,7 @@ class GitHubClient:
                 break
             for raw in items:
                 all_repos.append(self.parse_repo_data(raw))
-            if len(items) < 100:
+            if len(items) < SEARCH_PER_PAGE:
                 break
             await asyncio.sleep(SEARCH_DELAY_SECONDS)
         return all_repos
@@ -209,7 +214,7 @@ class GitHubClient:
                 response = await client.get(
                     url,
                     headers={**self.headers, "Accept": "application/vnd.github.raw+json"},
-                    timeout=15.0,
+                    timeout=REQUEST_TIMEOUT_SECONDS,
                 )
                 self._update_rate_limit(response)
                 if response.status_code != 200:

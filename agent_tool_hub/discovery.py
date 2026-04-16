@@ -7,32 +7,38 @@ import httpx
 from tqdm import tqdm
 
 from agent_tool_hub.checkpoint import PipelineCheckpoint
-from agent_tool_hub.classifier import is_container_repo
-from agent_tool_hub.config import BATCH_SIZE, CORE_QUERIES, EXTENDED_QUERIES, SEARCH_DELAY_SECONDS
+from agent_tool_hub.classifier import should_scan_tree
+from agent_tool_hub.config import (
+    AWESOME_PREFIX,
+    BATCH_SIZE,
+    CORE_QUERIES,
+    EXTENDED_QUERIES,
+    MCP_KEYWORDS,
+    SEARCH_DELAY_SECONDS,
+)
 from agent_tool_hub.github_client import GitHubClient
-from agent_tool_hub.models import ItemType, ToolItem
+from agent_tool_hub.models import AgentExtensionItem, AgentExtensionType
 from agent_tool_hub.utils import get_logger
 
 logger = get_logger(__name__)
 
 GITHUB_REPO_PATTERN = re.compile(r"https://github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)")
 
-TREE_PATTERNS: list[tuple[re.Pattern, ItemType, str]] = [
-    (re.compile(r"^(?:.+/)?skills/([^/]+)/SKILL\.md$"), ItemType.SKILL, "skills"),
-    (re.compile(r"^(?:.+/)?hooks/([^/]+)\.(json|md)$"), ItemType.HOOK, "hooks"),
-    (re.compile(r"^(?:.+/)?commands/([^/]+)\.md$"), ItemType.COMMAND, "commands"),
-    (re.compile(r"^(?:.+/)?agents/([^/]+)\.md$"), ItemType.SUBAGENT, "agents"),
+TREE_PATTERNS: list[tuple[re.Pattern, AgentExtensionType, str]] = [
+    (re.compile(r"^(?:.+/)?skills/([^/]+)/SKILL\.md$"), AgentExtensionType.SKILL, "skills"),
+    (re.compile(r"^(?:.+/)?hooks/([^/]+)\.(json|md)$"), AgentExtensionType.HOOK, "hooks"),
+    (re.compile(r"^(?:.+/)?commands/([^/]+)\.md$"), AgentExtensionType.COMMAND, "commands"),
+    (re.compile(r"^(?:.+/)?agents/([^/]+)\.md$"), AgentExtensionType.SUBAGENT, "agents"),
 ]
-
-
-def is_awesome_repo(repo_name: str) -> bool:
-    """Check if a repo name indicates an awesome list."""
-    return repo_name.lower().startswith("awesome-")
-
 
 NON_OWNER_SEGMENTS = frozenset({"orgs", "sponsors", "marketplace", "apps", "topics", "explore"})
 
 NON_REPO_SEGMENTS = frozenset({"issues", "pulls", "blob", "tree", "wiki", "releases", "actions"})
+
+
+def is_awesome_repo(repo_name: str) -> bool:
+    """Check if a repo name indicates an awesome list."""
+    return repo_name.lower().startswith(AWESOME_PREFIX)
 
 
 def extract_github_repos_from_readme(readme_text: str) -> list[str]:
@@ -57,10 +63,10 @@ def extract_github_repos_from_readme(readme_text: str) -> list[str]:
 
 def extract_items_from_tree(
     tree: list[dict], repo_full_name: str, repo_html_url: str, default_branch: str = "main"
-) -> list[ToolItem]:
+) -> list[AgentExtensionItem]:
     """Extract in-repo items (skills, hooks, commands, agents) from a Git tree."""
     found_skills: set[str] = set()
-    items: list[ToolItem] = []
+    items: list[AgentExtensionItem] = []
 
     for entry in tree:
         path = entry.get("path", "")
@@ -70,7 +76,7 @@ def extract_items_from_tree(
                 continue
             name = match.group(1)
 
-            if item_type == ItemType.SKILL:
+            if item_type == AgentExtensionType.SKILL:
                 # WHY directory-level dedup: SKILL.md is a marker file;
                 # the directory (which may contain many files like helper.py,
                 # config.json) is the atomic item. We deduplicate by
@@ -88,7 +94,7 @@ def extract_items_from_tree(
             source_url = f"{repo_html_url}/tree/{default_branch}/{item_path}"
 
             items.append(
-                ToolItem(
+                AgentExtensionItem(
                     item_id=f"tree:{repo_full_name}:{item_path}",
                     item_type=item_type,
                     name=name,
@@ -104,32 +110,25 @@ def extract_items_from_tree(
     return items
 
 
-def repo_to_item(repo: dict) -> ToolItem:
-    """Convert a parsed repo dict to a standalone ToolItem."""
+def repo_to_item(repo: dict) -> AgentExtensionItem:
+    """Convert a parsed repo dict to a standalone ToolItem.
+
+    All standalone repos are typed REPO. Sub-types (SKILL, HOOK, etc.)
+    come exclusively from tree scanning.
+    """
     full_name = repo["full_name"]
     owner = repo["owner_login"]
     name = repo["name"]
     description = repo["description"]
-    topics = repo["topics"]
+    topics = list(repo["topics"])
 
-    # WHY this priority order: MCP_SERVER is checked first because
-    # "agent" substring would otherwise match MCP repos that mention
-    # "agent" in their description. More specific patterns first.
     searchable = f"{name} {description} {' '.join(topics)}".lower()
-    if any(kw in searchable for kw in ("mcp-server", "mcp server", "model-context-protocol")):
-        item_type = ItemType.MCP_SERVER
-    elif any(kw in searchable for kw in ("skill",)):
-        item_type = ItemType.SKILL
-    elif any(kw in searchable for kw in ("hook",)):
-        item_type = ItemType.HOOK
-    elif any(kw in searchable for kw in ("subagent", "agent")):
-        item_type = ItemType.SUBAGENT
-    else:
-        item_type = ItemType.REPO
+    if any(kw in searchable for kw in MCP_KEYWORDS) and "mcp-server" not in topics:
+        topics.append("mcp-server")
 
-    return ToolItem(
+    return AgentExtensionItem(
         item_id=f"search:{full_name}:{name}",
-        item_type=item_type,
+        item_type=AgentExtensionType.REPO,
         name=name,
         description=description,
         author=owner,
@@ -141,6 +140,7 @@ def repo_to_item(repo: dict) -> ToolItem:
         language=repo["language"],
         topics=topics,
         updated_at=repo["updated_at"],
+        created_at=repo.get("created_at"),
     )
 
 
@@ -169,7 +169,6 @@ async def discover_from_awesome(
     gh: GitHubClient,
     repos: list[dict],
     client: httpx.AsyncClient,
-    verbose: bool = False,
     checkpoint: PipelineCheckpoint | None = None,
 ) -> list[dict]:
     """Parse awesome repos' READMEs to discover additional repos."""
@@ -185,13 +184,10 @@ async def discover_from_awesome(
 
     readme_keys = [repo["full_name"] for repo in awesome_repos]
     keys_to_fetch = [k for k in readme_keys if k not in partial_readmes]
-    logger.info(
-        f"Fetching {len(keys_to_fetch)} READMEs "
-        f"({len(partial_readmes)} already cached)"
-    )
+    logger.info(f"Fetching {len(keys_to_fetch)} READMEs ({len(partial_readmes)} already cached)")
 
     for batch_start in range(0, len(keys_to_fetch), BATCH_SIZE):
-        batch_keys = keys_to_fetch[batch_start:batch_start + BATCH_SIZE]
+        batch_keys = keys_to_fetch[batch_start : batch_start + BATCH_SIZE]
         batch_coros = [gh.fetch_readme(key, client=client) for key in batch_keys]
         results = await asyncio.gather(*batch_coros, return_exceptions=True)
         for key, result in zip(batch_keys, results):
@@ -228,12 +224,11 @@ async def discover_from_awesome(
 
     names_to_fetch = [n for n in sorted_extra_names if n not in partial_repos]
     logger.info(
-        f"Fetching {len(names_to_fetch)} repo metadata "
-        f"({len(partial_repos)} already cached)"
+        f"Fetching {len(names_to_fetch)} repo metadata ({len(partial_repos)} already cached)"
     )
 
     for batch_start in range(0, len(names_to_fetch), BATCH_SIZE):
-        batch_keys = names_to_fetch[batch_start:batch_start + BATCH_SIZE]
+        batch_keys = names_to_fetch[batch_start : batch_start + BATCH_SIZE]
         batch_coros = [gh.fetch_repo(key, client=client) for key in batch_keys]
         results = await asyncio.gather(*batch_coros, return_exceptions=True)
         for key, result in zip(batch_keys, results):
@@ -271,7 +266,6 @@ async def discover_extra_repos(
     extra_names: list[str],
     known: set[str],
     client: httpx.AsyncClient,
-    verbose: bool = False,
     checkpoint: PipelineCheckpoint | None = None,
 ) -> list[dict]:
     """Fetch metadata for community-contributed repos not already known."""
@@ -284,13 +278,10 @@ async def discover_extra_repos(
         partial_repos = checkpoint.load_partial("03_extra_repos")
 
     names_to_fetch = [n for n in names_to_check if n not in partial_repos]
-    logger.info(
-        f"Fetching {len(names_to_fetch)} extra repos "
-        f"({len(partial_repos)} already cached)"
-    )
+    logger.info(f"Fetching {len(names_to_fetch)} extra repos ({len(partial_repos)} already cached)")
 
     for batch_start in range(0, len(names_to_fetch), BATCH_SIZE):
-        batch_keys = names_to_fetch[batch_start:batch_start + BATCH_SIZE]
+        batch_keys = names_to_fetch[batch_start : batch_start + BATCH_SIZE]
         batch_coros = [gh.fetch_repo(key, client=client) for key in batch_keys]
         results = await asyncio.gather(*batch_coros, return_exceptions=True)
         for key, result in zip(batch_keys, results):
@@ -308,30 +299,35 @@ async def discover_extra_repos(
     return [r for r in partial_repos.values() if r is not None]
 
 
-async def scan_container_repos(
+async def scan_repo_trees(
     gh: GitHubClient,
     repos: list[dict],
     client: httpx.AsyncClient,
-    verbose: bool = False,
     checkpoint: PipelineCheckpoint | None = None,
-) -> list[ToolItem]:
-    """Scan container repos' trees to extract in-repo items."""
-    container_repos = [r for r in repos if is_container_repo(r["full_name"])]
-    logger.info(f"Scanning {len(container_repos)} container repos")
+) -> list[AgentExtensionItem]:
+    """Scan repos with signals (containers + keyword matches) for in-repo items."""
+    scannable_repos = [
+        r
+        for r in repos
+        if should_scan_tree(
+            full_name=r["full_name"],
+            name=r["name"],
+            description=r["description"],
+            topics=r["topics"],
+        )
+    ]
+    logger.info(f"Scanning {len(scannable_repos)} repos for tree items")
 
     # Key-based resume: load previously fetched trees
     partial_trees: dict[str, list[dict] | None] = {}
     if checkpoint:
         partial_trees = checkpoint.load_partial("04_trees")
 
-    keys_to_fetch = [r["full_name"] for r in container_repos if r["full_name"] not in partial_trees]
-    logger.info(
-        f"Fetching {len(keys_to_fetch)} trees "
-        f"({len(partial_trees)} already cached)"
-    )
+    keys_to_fetch = [r["full_name"] for r in scannable_repos if r["full_name"] not in partial_trees]
+    logger.info(f"Fetching {len(keys_to_fetch)} trees ({len(partial_trees)} already cached)")
 
     for batch_start in range(0, len(keys_to_fetch), BATCH_SIZE):
-        batch_keys = keys_to_fetch[batch_start:batch_start + BATCH_SIZE]
+        batch_keys = keys_to_fetch[batch_start : batch_start + BATCH_SIZE]
         batch_coros = [gh.fetch_tree(key, client=client) for key in batch_keys]
         results = await asyncio.gather(*batch_coros, return_exceptions=True)
         for key, result in zip(batch_keys, results):
@@ -347,8 +343,8 @@ async def scan_container_repos(
         checkpoint.save("04_trees", partial_trees)
 
     # Process trees into items
-    all_items: list[ToolItem] = []
-    for repo in container_repos:
+    all_items: list[AgentExtensionItem] = []
+    for repo in scannable_repos:
         tree = partial_trees.get(repo["full_name"])
         if tree is None:
             continue
@@ -357,7 +353,7 @@ async def scan_container_repos(
             repo_full_name=repo["full_name"],
             repo_html_url=repo["html_url"],
         )
-        logger.debug(f"Container '{repo['full_name']}' yielded {len(items)} items")
+        logger.debug(f"Tree scan '{repo['full_name']}' yielded {len(items)} items")
         for item in items:
             item.stars = repo["stars"]
             item.forks = repo["forks"]
@@ -365,6 +361,7 @@ async def scan_container_repos(
             item.language = repo["language"]
             item.topics = repo["topics"]
             item.updated_at = repo["updated_at"]
+            item.created_at = repo.get("created_at")
         all_items.extend(items)
 
     logger.info(f"Tree scanning found {len(all_items)} in-repo items")

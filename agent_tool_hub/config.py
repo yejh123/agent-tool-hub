@@ -1,5 +1,7 @@
 """Configuration constants for agent tool discovery."""
 
+from pathlib import Path
+
 CORE_QUERIES = [
     "mcp-server in:name,topics",
     "model-context-protocol in:name,description,topics",
@@ -35,9 +37,27 @@ KNOWN_CONTAINER_REPOS = frozenset(
     }
 )
 
+MCP_KEYWORDS: tuple[str, ...] = (
+    "mcp-server",
+    "mcp_server",
+    "mcp server",
+    "mcp-plugin",
+    "model-context-protocol",
+)
+
+TREE_SCAN_KEYWORDS: tuple[str, ...] = (
+    "skill",
+    "hook",
+    "command",
+    "agent",
+    "subagent",
+    "claude-code",
+    "claude-skill",
+    "claude-hook",
+)
+
 TYPE_RELEVANCE_BONUS: dict[str, float] = {
     "skill": 0.9,
-    "mcp-server": 0.8,
     "subagent": 0.8,
     "command": 0.7,
     "hook": 0.7,
@@ -56,3 +76,49 @@ MAX_PAGES_PER_QUERY = 3
 SEARCH_DELAY_SECONDS = 2
 MAX_CONCURRENT_REQUESTS = 25
 BATCH_SIZE = 25
+
+MIN_STARS = 3
+
+BLOCKLISTED_KEYWORDS: frozenset[str] = frozenset({
+    "china-dictatorship",
+    "dictatorship",
+    "dictatroship",
+    "dictattorshrip",
+    "propaganda",
+})
+
+# GitHub API constants
+API_BASE = "https://api.github.com"
+GITHUB_API_VERSION = "2022-11-28"
+SEARCH_PER_PAGE = 100
+SEARCH_RATE_LIMIT_BUFFER = 2
+CORE_RATE_LIMIT_BUFFER = 50
+MAX_RETRIES = 3
+REQUEST_TIMEOUT_SECONDS = 15.0
+DEFAULT_RETRY_AFTER_SECONDS = 60
+
+# Scorer constants
+RECENCY_DECAY = 0.005
+POPULARITY_STAR_WEIGHT = 0.6
+POPULARITY_FORK_WEIGHT = 0.4
+DESC_QUALITY_MAX_CHARS = 200
+TOPIC_RICHNESS_MAX_COUNT = 5
+CONTRIBUTOR_SATURATION = 20
+FOLLOWER_SATURATION = 10_000
+
+# Pipeline constants
+DEFAULT_CACHE_DIR = Path(".cache")
+DEFAULT_CACHE_TTL_HOURS = 24
+QUALITY_TIERS: list[tuple[str, int]] = [
+    ("Excellent (90-100)", 90),
+    ("Good (75-89)", 75),
+    ("Fair (60-74)", 60),
+    ("Risky (40-59)", 40),
+    ("Poor (<40)", 0),
+]
+
+# Discovery constants
+AWESOME_PREFIX = "awesome-"
+
+# Logging constants
+LOG_DIR = Path("logs")

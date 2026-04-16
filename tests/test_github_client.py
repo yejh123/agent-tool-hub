@@ -32,6 +32,7 @@ def test_parse_repo_data(client: GitHubClient):
         "language": "Python",
         "topics": ["mcp", "agent"],
         "updated_at": "2026-04-01T00:00:00Z",
+        "created_at": "2025-01-15T00:00:00Z",
         "owner": {"login": "owner", "type": "Organization"},
     }
     repo = client.parse_repo_data(raw)
@@ -39,6 +40,7 @@ def test_parse_repo_data(client: GitHubClient):
     assert repo["stars"] == 100
     assert repo["license"] == "MIT"
     assert repo["topics"] == ["mcp", "agent"]
+    assert repo["created_at"] == "2025-01-15T00:00:00Z"
 
 
 def test_parse_repo_data_no_license(client: GitHubClient):
@@ -53,8 +55,10 @@ def test_parse_repo_data_no_license(client: GitHubClient):
         "language": None,
         "topics": [],
         "updated_at": None,
+        "created_at": None,
         "owner": {"login": "owner", "type": "User"},
     }
     repo = client.parse_repo_data(raw)
     assert repo["license"] is None
     assert repo["description"] == ""
+    assert repo["created_at"] is None

@@ -5,30 +5,28 @@ from enum import StrEnum
 from pydantic import BaseModel, Field
 
 
-class ItemType(StrEnum):
+class AgentExtensionType(StrEnum):
     """Structural form of an agent tool."""
 
     SKILL = "skill"
-    HOOK = "hook"
-    COMMAND = "command"
     SUBAGENT = "subagent"
-    MCP_SERVER = "mcp-server"
+    COMMAND = "command"
+    PLUGIN = "plugin"
+    HOOK = "hook"
     REPO = "repo"
 
 
-class ToolItem(BaseModel):
+class AgentExtensionItem(BaseModel):
     """A single agent tool discovered from GitHub."""
 
     item_id: str = Field(description="Unique identifier: {source}:{owner/repo}:{path_or_name}")
-    item_type: ItemType = Field(description="Structural form of the tool")
+    item_type: AgentExtensionType = Field(description="Structural form of the tool")
     name: str = Field(description="Display name of the tool")
     description: str = Field(description="Short description of what it does")
     author: str = Field(description="GitHub owner/org login")
     source_url: str = Field(description="Exact GitHub URL (repo or tree path)")
     repo_full_name: str = Field(description="GitHub owner/repo")
-    path_in_repo: str | None = Field(
-        default=None, description="Path within repo for in-repo items"
-    )
+    path_in_repo: str | None = Field(default=None, description="Path within repo for in-repo items")
 
     # GitHub metadata
     stars: int = 0
@@ -36,10 +34,10 @@ class ToolItem(BaseModel):
     license: str | None = None
     language: str | None = None
     updated_at: str | None = None
+    created_at: str | None = None
     topics: list[str] = Field(default_factory=list)
-
-    contributors_count: int = 0
     author_followers: int = 0
+    contributors_count: int = 0
 
     # Scoring
     scores: dict[str, float] = Field(
@@ -54,4 +52,4 @@ class CatalogOutput(BaseModel):
     version: str = Field(description="Date stamp YYYY-MM-DD")
     total: int = Field(description="Number of items")
     item_types: list[str] = Field(description="Distinct item types present")
-    items: list[ToolItem] = Field(description="All catalog items")
+    items: list[AgentExtensionItem] = Field(description="All catalog items")

@@ -3,23 +3,31 @@
 import math
 from datetime import UTC, datetime
 
-from agent_tool_hub.config import SCORING_WEIGHTS, TYPE_RELEVANCE_BONUS
-from agent_tool_hub.models import ToolItem
+from agent_tool_hub.config import (
+    CONTRIBUTOR_SATURATION,
+    DESC_QUALITY_MAX_CHARS,
+    FOLLOWER_SATURATION,
+    POPULARITY_FORK_WEIGHT,
+    POPULARITY_STAR_WEIGHT,
+    RECENCY_DECAY,
+    SCORING_WEIGHTS,
+    TOPIC_RICHNESS_MAX_COUNT,
+    TYPE_RELEVANCE_BONUS,
+)
+from agent_tool_hub.models import AgentExtensionItem
 from agent_tool_hub.utils import get_logger
 
 logger = get_logger(__name__)
 
-RECENCY_DECAY = 0.005  # 50% score at ~139 days (ln(2) / 0.005)
 
-
-def _popularity(item: ToolItem, max_stars: int, max_forks: int) -> float:
+def _popularity(item: AgentExtensionItem, max_stars: int, max_forks: int) -> float:
     """Log-normalized star and fork score."""
     star_score = math.log1p(item.stars) / math.log1p(max_stars) if max_stars > 0 else 0
     fork_score = math.log1p(item.forks) / math.log1p(max_forks) if max_forks > 0 else 0
-    return 0.6 * star_score + 0.4 * fork_score
+    return POPULARITY_STAR_WEIGHT * star_score + POPULARITY_FORK_WEIGHT * fork_score
 
 
-def _recency(item: ToolItem) -> float:
+def _recency(item: AgentExtensionItem) -> float:
     """Exponential decay on push age."""
     if not item.updated_at:
         return 0.0
@@ -32,29 +40,29 @@ def _recency(item: ToolItem) -> float:
         return 0.0
 
 
-def _relevance(item: ToolItem) -> float:
+def _relevance(item: AgentExtensionItem) -> float:
     """Item type bonus + description quality + topic richness."""
     type_bonus = TYPE_RELEVANCE_BONUS.get(item.item_type.value, 0.5)
-    desc_quality = min(len(item.description) / 200, 1.0)  # 200 chars = full description score
-    topic_richness = min(len(item.topics) / 5, 1.0)  # 5 topics = rich topic coverage
+    desc_quality = min(len(item.description) / DESC_QUALITY_MAX_CHARS, 1.0)
+    topic_richness = min(len(item.topics) / TOPIC_RICHNESS_MAX_COUNT, 1.0)
     return 0.5 * type_bonus + 0.3 * desc_quality + 0.2 * topic_richness
 
 
-def _maintenance(item: ToolItem) -> float:
+def _maintenance(item: AgentExtensionItem) -> float:
     """License and contributors."""
     has_license = 1.0 if item.license else 0.0
-    # 20 = contributor saturation point
-    contributor_score = min(math.log1p(item.contributors_count) / math.log1p(20), 1.0)
+    contributor_score = min(
+        math.log1p(item.contributors_count) / math.log1p(CONTRIBUTOR_SATURATION), 1.0
+    )
     return 0.5 * has_license + 0.5 * contributor_score
 
 
-def _credibility(item: ToolItem) -> float:
+def _credibility(item: AgentExtensionItem) -> float:
     """Author follower-based credibility."""
-    # 10000 = follower saturation point
-    return min(math.log1p(item.author_followers) / math.log1p(10000), 1.0)
+    return min(math.log1p(item.author_followers) / math.log1p(FOLLOWER_SATURATION), 1.0)
 
 
-def score_items(items: list[ToolItem]) -> list[ToolItem]:
+def score_items(items: list[AgentExtensionItem]) -> list[AgentExtensionItem]:
     """Score all items across 5 dimensions. Mutates and returns items."""
     if not items:
         return items

@@ -1,19 +1,23 @@
-from agent_tool_hub.models import CatalogOutput, ItemType, ToolItem
+from agent_tool_hub.models import AgentExtensionItem, AgentExtensionType, CatalogOutput
 
 
 def test_item_type_values():
-    assert ItemType.SKILL == "skill"
-    assert ItemType.HOOK == "hook"
-    assert ItemType.COMMAND == "command"
-    assert ItemType.SUBAGENT == "subagent"
-    assert ItemType.MCP_SERVER == "mcp-server"
-    assert ItemType.REPO == "repo"
+    assert AgentExtensionType.SKILL == "skill"
+    assert AgentExtensionType.HOOK == "hook"
+    assert AgentExtensionType.COMMAND == "command"
+    assert AgentExtensionType.SUBAGENT == "subagent"
+    assert AgentExtensionType.REPO == "repo"
+
+
+def test_item_type_has_no_mcp_server():
+    values = {member.value for member in AgentExtensionType}
+    assert "mcp-server" not in values
 
 
 def test_tool_item_minimal():
-    item = ToolItem(
+    item = AgentExtensionItem(
         item_id="test:owner/repo:name",
-        item_type=ItemType.SKILL,
+        item_type=AgentExtensionType.SKILL,
         name="test-skill",
         description="A test skill",
         author="owner",
@@ -25,12 +29,13 @@ def test_tool_item_minimal():
     assert item.stars == 0
     assert item.path_in_repo is None
     assert item.quality_score == 0.0
+    assert item.created_at is None
 
 
 def test_tool_item_with_metadata():
-    item = ToolItem(
+    item = AgentExtensionItem(
         item_id="test:owner/repo:name",
-        item_type=ItemType.MCP_SERVER,
+        item_type=AgentExtensionType.REPO,
         name="postgres-mcp",
         description="PostgreSQL MCP server",
         author="owner",
@@ -40,15 +45,17 @@ def test_tool_item_with_metadata():
         stars=5000,
         forks=200,
         license="MIT",
+        created_at="2025-01-01T00:00:00Z",
     )
     assert item.stars == 5000
     assert item.path_in_repo == "servers/postgres"
+    assert item.created_at == "2025-01-01T00:00:00Z"
 
 
 def test_catalog_output():
-    item = ToolItem(
+    item = AgentExtensionItem(
         item_id="test:owner/repo:name",
-        item_type=ItemType.REPO,
+        item_type=AgentExtensionType.REPO,
         name="test",
         description="test",
         author="owner",

@@ -1,10 +1,10 @@
-from agent_tool_hub.models import ItemType, ToolItem
+from agent_tool_hub.models import AgentExtensionItem, AgentExtensionType
 from agent_tool_hub.scorer import score_items
 
 
 def _make_item(
     item_id: str = "test:owner/repo:name",
-    item_type: ItemType = ItemType.SKILL,
+    item_type: AgentExtensionType = AgentExtensionType.SKILL,
     name: str = "test",
     description: str = "A well-described test tool for agent automation",
     stars: int = 100,
@@ -12,9 +12,9 @@ def _make_item(
     updated_at: str | None = "2026-04-12T00:00:00Z",
     license: str | None = "MIT",
     author_followers: int = 0,
-) -> ToolItem:
+) -> AgentExtensionItem:
     """Create a ToolItem with sensible defaults for scorer tests."""
-    return ToolItem(
+    return AgentExtensionItem(
         item_id=item_id,
         item_type=item_type,
         name=name,
@@ -72,8 +72,8 @@ def test_higher_followers_higher_credibility():
 
 
 def test_skill_type_scores_higher_relevance_than_repo():
-    skill = _make_item(item_type=ItemType.SKILL, item_id="test:a/a:a")
-    repo = _make_item(item_type=ItemType.REPO, item_id="test:b/b:b")
+    skill = _make_item(item_type=AgentExtensionType.SKILL, item_id="test:a/a:a")
+    repo = _make_item(item_type=AgentExtensionType.REPO, item_id="test:b/b:b")
     scored = score_items([skill, repo])
     by_id = {i.item_id: i for i in scored}
     assert by_id["test:a/a:a"].scores["relevance"] > by_id["test:b/b:b"].scores["relevance"]

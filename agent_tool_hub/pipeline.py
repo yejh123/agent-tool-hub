@@ -9,7 +9,12 @@ from pathlib import Path
 import httpx
 
 from agent_tool_hub.checkpoint import PipelineCheckpoint
-from agent_tool_hub.config import BATCH_SIZE
+from agent_tool_hub.config import (
+    BATCH_SIZE,
+    DEFAULT_CACHE_DIR,
+    DEFAULT_CACHE_TTL_HOURS,
+    QUALITY_TIERS,
+)
 from agent_tool_hub.dedup import deduplicate
 from agent_tool_hub.discovery import (
     discover_extra_repos,
@@ -17,10 +22,11 @@ from agent_tool_hub.discovery import (
     discover_repos,
     load_extra_repos,
     repo_to_item,
-    scan_container_repos,
+    scan_repo_trees,
 )
+from agent_tool_hub.filter import filter_repos
 from agent_tool_hub.github_client import GitHubClient, resolve_token
-from agent_tool_hub.models import CatalogOutput, ToolItem
+from agent_tool_hub.models import AgentExtensionItem, CatalogOutput
 from agent_tool_hub.scorer import score_items
 from agent_tool_hub.utils import get_logger
 
@@ -31,14 +37,13 @@ DEFAULT_OUTPUT = Path("agent-tools.json")
 
 async def _enrich_items(
     gh: GitHubClient,
-    items: list[ToolItem],
+    items: list[AgentExtensionItem],
     client: httpx.AsyncClient,
-    verbose: bool = False,
     checkpoint: PipelineCheckpoint | None = None,
-) -> list[ToolItem]:
+) -> list[AgentExtensionItem]:
     """Enrich items with contributor count and author followers."""
     # Group items by repo
-    repo_items: dict[str, list[ToolItem]] = {}
+    repo_items: dict[str, list[AgentExtensionItem]] = {}
     for item in items:
         repo_items.setdefault(item.repo_full_name, []).append(item)
 
@@ -56,10 +61,9 @@ async def _enrich_items(
     )
 
     for batch_start in range(0, len(names_to_fetch), BATCH_SIZE):
-        batch_keys = names_to_fetch[batch_start:batch_start + BATCH_SIZE]
+        batch_keys = names_to_fetch[batch_start : batch_start + BATCH_SIZE]
         batch_coros = [
-            gh.fetch_contributors_count(full_name, client=client)
-            for full_name in batch_keys
+            gh.fetch_contributors_count(full_name, client=client) for full_name in batch_keys
         ]
         results = await asyncio.gather(*batch_coros, return_exceptions=True)
         for key, result in zip(batch_keys, results):
@@ -80,9 +84,7 @@ async def _enrich_items(
             item.contributors_count = count
 
     # Sub-phase B: Fetch author profiles with incremental checkpointing
-    unique_owners = list(dict.fromkeys(
-        item.repo_full_name.split("/")[0] for item in items
-    ))
+    unique_owners = list(dict.fromkeys(item.repo_full_name.split("/")[0] for item in items))
 
     partial_authors: dict[str, int] = {}
     if checkpoint:
@@ -90,12 +92,11 @@ async def _enrich_items(
 
     owners_to_fetch = [o for o in unique_owners if o not in partial_authors]
     logger.info(
-        f"Fetching {len(owners_to_fetch)} author profiles "
-        f"({len(partial_authors)} already cached)"
+        f"Fetching {len(owners_to_fetch)} author profiles ({len(partial_authors)} already cached)"
     )
 
     for batch_start in range(0, len(owners_to_fetch), BATCH_SIZE):
-        batch_keys = owners_to_fetch[batch_start:batch_start + BATCH_SIZE]
+        batch_keys = owners_to_fetch[batch_start : batch_start + BATCH_SIZE]
         batch_coros = [gh.fetch_user(owner, client=client) for owner in batch_keys]
         results = await asyncio.gather(*batch_coros, return_exceptions=True)
         for key, result in zip(batch_keys, results):
@@ -125,14 +126,14 @@ async def run_pipeline(
     output_path: Path = DEFAULT_OUTPUT,
     extra_repos_path: str = "extra-repos.txt",
     no_cache: bool = False,
-    cache_ttl: int = 24,
+    cache_ttl: int = DEFAULT_CACHE_TTL_HOURS,
     verbose: bool = False,
-) -> list[ToolItem]:
+) -> list[AgentExtensionItem]:
     """Execute the full discovery-to-catalog pipeline."""
     token = resolve_token()
     gh = GitHubClient(token=token)
 
-    checkpoint = PipelineCheckpoint(cache_dir=Path(".cache"), ttl_hours=cache_ttl)
+    checkpoint = PipelineCheckpoint(cache_dir=DEFAULT_CACHE_DIR, ttl_hours=cache_ttl)
     if no_cache:
         checkpoint.clear()
     checkpoint.cleanup_stale_tmp_files()
@@ -143,6 +144,7 @@ async def run_pipeline(
             repos = checkpoint.load("01_search_repos")
         else:
             repos = await discover_repos(gh, client=client, verbose=verbose)
+            repos = filter_repos(repos)
             checkpoint.save("01_search_repos", repos)
 
         # 2. Parse awesome repos for additional candidates
@@ -150,8 +152,9 @@ async def run_pipeline(
             awesome_repos = checkpoint.load("02_awesome_repos")
         else:
             awesome_repos = await discover_from_awesome(
-                gh, repos, client=client, verbose=verbose, checkpoint=checkpoint
+                gh, repos, client=client, checkpoint=checkpoint
             )
+            awesome_repos = filter_repos(awesome_repos)
             checkpoint.save("02_awesome_repos", awesome_repos)
         repos_with_awesome = repos + awesome_repos
 
@@ -162,9 +165,13 @@ async def run_pipeline(
             extra = checkpoint.load("03_all_repos")
         else:
             extra = await discover_extra_repos(
-                gh, extra_names, known, client=client, verbose=verbose,
+                gh,
+                extra_names,
+                known,
+                client=client,
                 checkpoint=checkpoint,
             )
+            extra = filter_repos(extra)
             checkpoint.save("03_all_repos", extra)
         all_repos = repos_with_awesome + extra
 
@@ -173,11 +180,9 @@ async def run_pipeline(
 
         if checkpoint.is_fresh("04_tree_items"):
             tree_items_dicts = checkpoint.load("04_tree_items")
-            tree_items = [ToolItem(**d) for d in tree_items_dicts]
+            tree_items = [AgentExtensionItem(**d) for d in tree_items_dicts]
         else:
-            tree_items = await scan_container_repos(
-                gh, all_repos, client=client, verbose=verbose, checkpoint=checkpoint
-            )
+            tree_items = await scan_repo_trees(gh, all_repos, client=client, checkpoint=checkpoint)
             checkpoint.save("04_tree_items", [t.model_dump() for t in tree_items])
 
         # 5. Combine and deduplicate
@@ -193,11 +198,9 @@ async def run_pipeline(
         # 6. Enrich
         if checkpoint.is_fresh("06_enriched_items"):
             enriched_dicts = checkpoint.load("06_enriched_items")
-            all_items = [ToolItem(**d) for d in enriched_dicts]
+            all_items = [AgentExtensionItem(**d) for d in enriched_dicts]
         else:
-            all_items = await _enrich_items(
-                gh, all_items, client=client, verbose=verbose, checkpoint=checkpoint
-            )
+            all_items = await _enrich_items(gh, all_items, client=client, checkpoint=checkpoint)
             checkpoint.save("06_enriched_items", [i.model_dump() for i in all_items])
 
         # 7. Score
@@ -212,7 +215,7 @@ async def run_pipeline(
     return all_items
 
 
-def _write_catalog(items: list[ToolItem], output_path: Path) -> None:
+def _write_catalog(items: list[AgentExtensionItem], output_path: Path) -> None:
     """Write items to JSON catalog file."""
     item_types = sorted({i.item_type.value for i in items})
     catalog = CatalogOutput(
@@ -231,22 +234,16 @@ def _write_catalog(items: list[ToolItem], output_path: Path) -> None:
     logger.info(f"Wrote {len(items)} items to {output_path}")
 
 
-def print_stats(items: list[ToolItem]) -> None:
+def print_stats(items: list[AgentExtensionItem]) -> None:
     """Print distribution statistics."""
     type_counts = Counter(i.item_type.value for i in items)
 
     tier_counts: Counter[str] = Counter()
     for item in items:
-        if item.quality_score >= 90:
-            tier_counts["Excellent (90-100)"] += 1
-        elif item.quality_score >= 75:
-            tier_counts["Good (75-89)"] += 1
-        elif item.quality_score >= 60:
-            tier_counts["Fair (60-74)"] += 1
-        elif item.quality_score >= 40:
-            tier_counts["Risky (40-59)"] += 1
-        else:
-            tier_counts["Poor (<40)"] += 1
+        for tier_label, tier_threshold in QUALITY_TIERS:
+            if item.quality_score >= tier_threshold:
+                tier_counts[tier_label] += 1
+                break
 
     print(f"\n{'=' * 50}")
     print(f"Agent Tool Hub — {len(items)} items")
@@ -257,14 +254,7 @@ def print_stats(items: list[ToolItem]) -> None:
         print(f"  {t:15} {count:5}")
 
     print("\nBy quality tier:")
-    ordered_tiers = [
-        "Excellent (90-100)",
-        "Good (75-89)",
-        "Fair (60-74)",
-        "Risky (40-59)",
-        "Poor (<40)",
-    ]
-    for tier in ordered_tiers:
-        print(f"  {tier:20} {tier_counts.get(tier, 0):5}")
+    for tier_label, _threshold in QUALITY_TIERS:
+        print(f"  {tier_label:20} {tier_counts.get(tier_label, 0):5}")
 
     print()
