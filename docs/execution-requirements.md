@@ -193,3 +193,58 @@ Before declaring the refactor done, all of the following must hold:
     opt-in flag (default off) so fast iteration is unaffected. Plugin
     manifest fetch is particularly high-signal because it also surfaces
     `plugin.json`'s `author`/`version` for future use.
+
+### Round 3 — test-fixture path filter (2026-04-16)
+
+- **Issue**: The plugin catalog leaked 15 items whose `path_in_repo`
+  pointed into deliberate test-fixture directories — e.g.
+  `EveryInc/compound-engineering-plugin/tests/fixtures/invalid-*` and
+  `agent-sh/agnix/tests/fixtures/invalid/plugins/*`. These are
+  intentionally malformed `plugin.json` files used by the owning repos'
+  own test suites; they are not real plugins.
+- **Tuning plan**:
+  1. Add `EXCLUDED_PATH_FRAGMENTS` to `config.py` covering
+     `tests/fixtures/`, `test/fixtures/`, `tests/invalid/`,
+     `test/invalid/`, `__tests__/`. Matching anchors with
+     leading+trailing slashes so `contests/` and `tests.py` don't get
+     caught.
+  2. Extend `filter_items` with `_is_test_fixture_path` guard before
+     the existing blocklist/stars checks. Repo-level items
+     (`path_in_repo is None`) are untouched.
+  3. New unit tests in `tests/test_filter.py` cover: star filter,
+     blocklist, test-fixture drop, non-matching paths, and the
+     `path_in_repo is None` case.
+- **Result**:
+  - Tests: 97 pass (was 92 — 5 new filter tests).
+  - Catalog counts after rerun:
+    - skill **773** (-34 test-fixtures purged, incl. anthropics/skills
+      `tests/fixtures/*` that slipped through).
+    - subagent **303** (-27).
+    - command **477** (-7).
+    - plugin **107** (-15 — all the known `tests/fixtures/invalid-*`
+      fixtures).
+    - hook 15 (unchanged).
+    - mcp_server 1094 (unchanged — no test-fixture paths contribute).
+  - `items-sharing-desc-with-siblings` for plugins: 9 → **0**. The "5x
+    A test plugin" duplicate clusters are gone.
+  - Standing criteria: all PASS.
+  - Build wall-clock: **~3s** fully warm (all shared caches retained,
+    per-type recomputed from `01_identified`).
+  - **Decision**: Ship. All six catalogs now look clean on spot-checks.
+    Remaining low-score tail in mcp_server (650 items in 40-59 bucket)
+    is a legitimate long tail, not garbage — deferred as a consumer
+    pagination concern, not a pipeline bug.
+
+---
+
+## Final catalog snapshot (post-Round 3)
+
+| type        | count | excellent | good  | fair  | risky | poor |
+|-------------|------:|----------:|------:|------:|------:|-----:|
+| skill       |   773 |       253 |   368 |   111 |    41 |    0 |
+| subagent    |   303 |        59 |   145 |    67 |    32 |    0 |
+| command     |   477 |        56 |   198 |   140 |    72 |   11 |
+| plugin      |   107 |         3 |    56 |    45 |     3 |    0 |
+| hook        |    15 |         0 |     2 |     7 |     6 |    0 |
+| mcp_server  | 1,094 |         1 |    64 |   347 |   650 |   32 |
+| **total**   | 2,769 |       372 |   833 |   717 |   804 |   43 |

@@ -95,6 +95,18 @@ IDENTIFIER_EXCLUDED_NAMES: frozenset[str] = frozenset({
     "code_of_conduct",
 })
 
+# Path fragments that flag a plugin/item as a test fixture, not a real artefact.
+# Matched case-insensitively against ``path_in_repo``. Anchored with leading/
+# trailing ``/`` so ``tests/`` only matches a directory component, not
+# ``contests/`` or ``tests.py``.
+EXCLUDED_PATH_FRAGMENTS: tuple[str, ...] = (
+    "tests/fixtures/",
+    "test/fixtures/",
+    "tests/invalid/",
+    "test/invalid/",
+    "__tests__/",
+)
+
 # Hook detection keywords (name/description/topics)
 HOOK_KEYWORDS: tuple[str, ...] = ("hook", "hooks")
 

@@ -1,7 +1,7 @@
 {
   "version": "2026-04-16",
   "item_type": "command",
-  "total": 484,
+  "total": 477,
   "items": [
     {
       "item_id": "tree:affaan-m/everything-claude-code:.opencode/commands/harness-audit.md",
@@ -7548,37 +7548,6 @@
       "quality_score": 78.4
     },
     {
-      "item_id": "tree:EveryInc/compound-engineering-plugin:tests/fixtures/custom-paths/commands/default-command.md",
-      "item_type": "command",
-      "name": "default-command",
-      "description": "Official Compound Engineering plugin for Claude Code, Codex, and more",
-      "author": "EveryInc",
-      "source_url": "https://github.com/EveryInc/compound-engineering-plugin/tree/main/tests/fixtures/custom-paths/commands/default-command.md",
-      "repo_full_name": "EveryInc/compound-engineering-plugin",
-      "path_in_repo": "tests/fixtures/custom-paths/commands/default-command.md",
-      "identified_from": "hesreallyhim/awesome-claude-code",
-      "stars": 14444,
-      "forks": 1080,
-      "license": "MIT",
-      "language": "TypeScript",
-      "updated_at": "2026-04-16T06:29:27Z",
-      "created_at": "2025-10-09T19:43:46Z",
-      "topics": [
-        "compound",
-        "engineering"
-      ],
-      "author_followers": 622,
-      "contributors_count": 53,
-      "scores": {
-        "popularity": 0.7566035509143043,
-        "recency": 1.0,
-        "relevance": 0.5585,
-        "maintenance": 1.0,
-        "credibility": 0.6986144269342577
-      },
-      "quality_score": 78.4
-    },
-    {
       "item_id": "tree:SuperClaude-Org/SuperClaude_Framework:plugins/superclaude/commands/recommend.md",
       "item_type": "command",
       "name": "sc:recommend",
@@ -7712,37 +7681,6 @@
       "quality_score": 78.0
     },
     {
-      "item_id": "tree:EveryInc/compound-engineering-plugin:tests/fixtures/sample-plugin/commands/todo-command.md",
-      "item_type": "command",
-      "name": "workflows:plan",
-      "description": "Create a structured plan from requirements",
-      "author": "EveryInc",
-      "source_url": "https://github.com/EveryInc/compound-engineering-plugin/tree/main/tests/fixtures/sample-plugin/commands/todo-command.md",
-      "repo_full_name": "EveryInc/compound-engineering-plugin",
-      "path_in_repo": "tests/fixtures/sample-plugin/commands/todo-command.md",
-      "identified_from": "hesreallyhim/awesome-claude-code",
-      "stars": 14444,
-      "forks": 1080,
-      "license": "MIT",
-      "language": "TypeScript",
-      "updated_at": "2026-04-16T06:29:27Z",
-      "created_at": "2025-10-09T19:43:46Z",
-      "topics": [
-        "compound",
-        "engineering"
-      ],
-      "author_followers": 622,
-      "contributors_count": 53,
-      "scores": {
-        "popularity": 0.7566035509143043,
-        "recency": 1.0,
-        "relevance": 0.518,
-        "maintenance": 1.0,
-        "credibility": 0.6986144269342577
-      },
-      "quality_score": 77.3
-    },
-    {
       "item_id": "tree:SuperClaude-Org/SuperClaude_Framework:plugins/superclaude/commands/design.md",
       "item_type": "command",
       "name": "design",
@@ -7825,37 +7763,6 @@
         "credibility": 0.630277678115202
       },
       "quality_score": 77.2
-    },
-    {
-      "item_id": "tree:EveryInc/compound-engineering-plugin:tests/fixtures/sample-plugin/commands/pattern-command.md",
-      "item_type": "command",
-      "name": "report-bug",
-      "description": "Report a bug with structured context",
-      "author": "EveryInc",
-      "source_url": "https://github.com/EveryInc/compound-engineering-plugin/tree/main/tests/fixtures/sample-plugin/commands/pattern-command.md",
-      "repo_full_name": "EveryInc/compound-engineering-plugin",
-      "path_in_repo": "tests/fixtures/sample-plugin/commands/pattern-command.md",
-      "identified_from": "hesreallyhim/awesome-claude-code",
-      "stars": 14444,
-      "forks": 1080,
-      "license": "MIT",
-      "language": "TypeScript",
-      "updated_at": "2026-04-16T06:29:27Z",
-      "created_at": "2025-10-09T19:43:46Z",
-      "topics": [
-        "compound",
-        "engineering"
-      ],
-      "author_followers": 622,
-      "contributors_count": 53,
-      "scores": {
-        "popularity": 0.7566035509143043,
-        "recency": 1.0,
-        "relevance": 0.509,
-        "maintenance": 1.0,
-        "credibility": 0.6986144269342577
-      },
-      "quality_score": 77.1
     },
     {
       "item_id": "tree:trailofbits/skills:plugins/audit-context-building/commands/audit-context.md",
@@ -8098,99 +8005,6 @@
         "credibility": 0.630277678115202
       },
       "quality_score": 77.1
-    },
-    {
-      "item_id": "tree:EveryInc/compound-engineering-plugin:tests/fixtures/sample-plugin/commands/command-one.md",
-      "item_type": "command",
-      "name": "workflows:review",
-      "description": "Run a multi-agent review workflow",
-      "author": "EveryInc",
-      "source_url": "https://github.com/EveryInc/compound-engineering-plugin/tree/main/tests/fixtures/sample-plugin/commands/command-one.md",
-      "repo_full_name": "EveryInc/compound-engineering-plugin",
-      "path_in_repo": "tests/fixtures/sample-plugin/commands/command-one.md",
-      "identified_from": "hesreallyhim/awesome-claude-code",
-      "stars": 14444,
-      "forks": 1080,
-      "license": "MIT",
-      "language": "TypeScript",
-      "updated_at": "2026-04-16T06:29:27Z",
-      "created_at": "2025-10-09T19:43:46Z",
-      "topics": [
-        "compound",
-        "engineering"
-      ],
-      "author_followers": 622,
-      "contributors_count": 53,
-      "scores": {
-        "popularity": 0.7566035509143043,
-        "recency": 1.0,
-        "relevance": 0.5045,
-        "maintenance": 1.0,
-        "credibility": 0.6986144269342577
-      },
-      "quality_score": 77.0
-    },
-    {
-      "item_id": "tree:EveryInc/compound-engineering-plugin:tests/fixtures/sample-plugin/commands/model-command.md",
-      "item_type": "command",
-      "name": "workflows:work",
-      "description": "Execute planned tasks step by step",
-      "author": "EveryInc",
-      "source_url": "https://github.com/EveryInc/compound-engineering-plugin/tree/main/tests/fixtures/sample-plugin/commands/model-command.md",
-      "repo_full_name": "EveryInc/compound-engineering-plugin",
-      "path_in_repo": "tests/fixtures/sample-plugin/commands/model-command.md",
-      "identified_from": "hesreallyhim/awesome-claude-code",
-      "stars": 14444,
-      "forks": 1080,
-      "license": "MIT",
-      "language": "TypeScript",
-      "updated_at": "2026-04-16T06:29:27Z",
-      "created_at": "2025-10-09T19:43:46Z",
-      "topics": [
-        "compound",
-        "engineering"
-      ],
-      "author_followers": 622,
-      "contributors_count": 53,
-      "scores": {
-        "popularity": 0.7566035509143043,
-        "recency": 1.0,
-        "relevance": 0.506,
-        "maintenance": 1.0,
-        "credibility": 0.6986144269342577
-      },
-      "quality_score": 77.0
-    },
-    {
-      "item_id": "tree:EveryInc/compound-engineering-plugin:tests/fixtures/sample-plugin/commands/skill-command.md",
-      "item_type": "command",
-      "name": "create-agent-skill",
-      "description": "Create or edit a Claude Code skill",
-      "author": "EveryInc",
-      "source_url": "https://github.com/EveryInc/compound-engineering-plugin/tree/main/tests/fixtures/sample-plugin/commands/skill-command.md",
-      "repo_full_name": "EveryInc/compound-engineering-plugin",
-      "path_in_repo": "tests/fixtures/sample-plugin/commands/skill-command.md",
-      "identified_from": "hesreallyhim/awesome-claude-code",
-      "stars": 14444,
-      "forks": 1080,
-      "license": "MIT",
-      "language": "TypeScript",
-      "updated_at": "2026-04-16T06:29:27Z",
-      "created_at": "2025-10-09T19:43:46Z",
-      "topics": [
-        "compound",
-        "engineering"
-      ],
-      "author_followers": 622,
-      "contributors_count": 53,
-      "scores": {
-        "popularity": 0.7566035509143043,
-        "recency": 1.0,
-        "relevance": 0.506,
-        "maintenance": 1.0,
-        "credibility": 0.6986144269342577
-      },
-      "quality_score": 77.0
     },
     {
       "item_id": "tree:SuperClaude-Org/SuperClaude_Framework:plugins/superclaude/commands/build.md",
@@ -8654,37 +8468,6 @@
         "credibility": 0.630277678115202
       },
       "quality_score": 76.8
-    },
-    {
-      "item_id": "tree:EveryInc/compound-engineering-plugin:tests/fixtures/sample-plugin/commands/disabled-command.md",
-      "item_type": "command",
-      "name": "deploy-docs",
-      "description": "Deploy documentation site",
-      "author": "EveryInc",
-      "source_url": "https://github.com/EveryInc/compound-engineering-plugin/tree/main/tests/fixtures/sample-plugin/commands/disabled-command.md",
-      "repo_full_name": "EveryInc/compound-engineering-plugin",
-      "path_in_repo": "tests/fixtures/sample-plugin/commands/disabled-command.md",
-      "identified_from": "hesreallyhim/awesome-claude-code",
-      "stars": 14444,
-      "forks": 1080,
-      "license": "MIT",
-      "language": "TypeScript",
-      "updated_at": "2026-04-16T06:29:27Z",
-      "created_at": "2025-10-09T19:43:46Z",
-      "topics": [
-        "compound",
-        "engineering"
-      ],
-      "author_followers": 622,
-      "contributors_count": 53,
-      "scores": {
-        "popularity": 0.7566035509143043,
-        "recency": 1.0,
-        "relevance": 0.4925,
-        "maintenance": 1.0,
-        "credibility": 0.6986144269342577
-      },
-      "quality_score": 76.7
     },
     {
       "item_id": "tree:trailofbits/skills:plugins/spec-to-code-compliance/commands/spec-compliance.md",
