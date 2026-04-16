@@ -1,41 +1,52 @@
-"""Relevance filter for search results."""
+"""Relevance filters — shared by the per-type pipeline."""
 
 from agent_tool_hub.config import BLOCKLISTED_KEYWORDS, MIN_STARS
-from agent_tool_hub.discovery import is_awesome_repo
+from agent_tool_hub.models import AgentExtensionItem, RepoMetadata
 from agent_tool_hub.utils import get_logger
 
 logger = get_logger(__name__)
 
 
-def _is_blocklisted(repo: dict) -> bool:
-    """Check if repo name or description contains a blocklisted keyword."""
-    name = repo.get("name", "").lower()
-    description = (repo.get("description") or "").lower()
-    searchable = f"{name} {description}"
-    return any(keyword in searchable for keyword in BLOCKLISTED_KEYWORDS)
+def _blocklisted_text(text: str) -> bool:
+    low = text.lower()
+    return any(keyword in low for keyword in BLOCKLISTED_KEYWORDS)
 
 
-def filter_repos(repos: list[dict]) -> list[dict]:
-    """Remove irrelevant repos by blocklist and star threshold.
-
-    Awesome repos are never filtered — they are container repos
-    whose contents are parsed in a later pipeline phase.
-    """
-    kept: list[dict] = []
+def filter_repos(repos: list[RepoMetadata]) -> list[RepoMetadata]:
+    """Drop repos that are below MIN_STARS or hit the blocklist."""
+    kept: list[RepoMetadata] = []
     for repo in repos:
-        full_name = repo.get("full_name", "?")
-        if is_awesome_repo(repo.get("name", "")):
-            kept.append(repo)
+        haystack = f"{repo.name} {repo.description}"
+        if _blocklisted_text(haystack):
+            logger.debug(f"filter_repos: blocklisted {repo.full_name}")
             continue
-        if _is_blocklisted(repo):
-            logger.debug(f"Filtered (blocklisted): {full_name}")
-            continue
-        stars = repo.get("stars", 0)
-        if stars < MIN_STARS:
-            logger.debug(f"Filtered (stars={stars} < {MIN_STARS}): {full_name}")
+        if repo.stars < MIN_STARS:
+            logger.debug(
+                f"filter_repos: stars={repo.stars} < {MIN_STARS} for {repo.full_name}"
+            )
             continue
         kept.append(repo)
-
     removed = len(repos) - len(kept)
-    logger.info(f"Relevance filter: {len(repos)} → {len(kept)} repos ({removed} removed)")
+    logger.info(f"filter_repos: {len(repos)} → {len(kept)} ({removed} dropped)")
+    return kept
+
+
+def filter_items(items: list[AgentExtensionItem]) -> list[AgentExtensionItem]:
+    """Drop items whose text or containing repo flags the blocklist, or whose
+    repo is below MIN_STARS.
+    """
+    kept: list[AgentExtensionItem] = []
+    for item in items:
+        haystack = f"{item.name} {item.description} {item.repo_full_name}"
+        if _blocklisted_text(haystack):
+            logger.debug(f"filter_items: blocklisted {item.item_id}")
+            continue
+        if item.stars < MIN_STARS:
+            logger.debug(
+                f"filter_items: stars={item.stars} < {MIN_STARS} for {item.item_id}"
+            )
+            continue
+        kept.append(item)
+    removed = len(items) - len(kept)
+    logger.info(f"filter_items: {len(items)} → {len(kept)} ({removed} dropped)")
     return kept

@@ -1,0 +1,30 @@
+# Awesome-repo seeds for agent-tool-hub
+#
+# Each top-level key is an AgentExtensionType value.
+# Each list entry is an `owner/repo` slug pointing to either:
+#   - an awesome list (README parsed for GitHub links), or
+#   - a direct container repo (tree scanned directly).
+#
+# Same slug can appear under multiple types; the pipeline de-duplicates
+# awesome README fetches across types and runs type-specific identifiers.
+
+skill:
+  - anthropics/skills
+  - hesreallyhim/awesome-claude-code
+
+subagent:
+  - VoltAgent/awesome-claude-code-subagents
+  - hesreallyhim/awesome-claude-code
+
+command:
+  - hesreallyhim/awesome-claude-code
+
+hook:
+  - hesreallyhim/awesome-claude-code
+
+plugin:
+  - hesreallyhim/awesome-claude-code
+
+mcp_server:
+  - punkpeye/awesome-mcp-servers
+  - modelcontextprotocol/servers

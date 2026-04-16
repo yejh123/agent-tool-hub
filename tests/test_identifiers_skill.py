@@ -1,0 +1,74 @@
+from agent_tool_hub.identifiers.skill import identify
+from agent_tool_hub.models import RepoMetadata
+
+
+def _repo(**overrides):
+    defaults = dict(
+        full_name="anthropics/skills",
+        name="skills",
+        owner="anthropics",
+        description="Anthropic skills",
+        stars=100,
+        forks=10,
+        license="MIT",
+        language=None,
+        topics=[],
+        updated_at=None,
+        created_at=None,
+        html_url="https://github.com/anthropics/skills",
+    )
+    defaults.update(overrides)
+    return RepoMetadata(**defaults)
+
+
+def _tree(paths):
+    return [{"path": p, "type": "blob"} for p in paths]
+
+
+def test_identifies_plural_skills_folder():
+    tree = _tree(["skills/pdf/SKILL.md", "skills/pdf/helper.py"])
+    items = identify(tree, _repo(), None)
+    assert len(items) == 1
+    assert items[0]["name"] == "pdf"
+    assert items[0]["path_in_repo"] == "skills/pdf"
+
+
+def test_case_insensitive_match():
+    tree = _tree(["skills/weird/skill.md"])
+    items = identify(tree, _repo(), None)
+    assert len(items) == 1
+    assert items[0]["name"] == "weird"
+
+
+def test_dedup_by_directory():
+    tree = _tree(["skills/pdf/SKILL.md", "skills/pdf/SKILL.md"])
+    items = identify(tree, _repo(), None)
+    assert len(items) == 1
+
+
+def test_does_not_match_outside_skills():
+    tree = _tree(["tools/foo/SKILL.md", "README.md"])
+    assert identify(tree, _repo(), None) == []
+
+
+def test_subpath_restriction():
+    tree = _tree([
+        "skills/a/SKILL.md",
+        "other/skills/b/SKILL.md",
+    ])
+    # With subpath, only skills/ branch is scanned
+    items = identify(tree, _repo(), "skills")
+    names = sorted(i["name"] for i in items)
+    assert names == ["a"]
+
+
+def test_ignores_non_standard_nesting():
+    tree = _tree(["skills/deep/nested/SKILL.md"])
+    # Spec regex requires exactly one path segment between skills/ and SKILL.md
+    assert identify(tree, _repo(), None) == []
+
+
+def test_description_falls_back_when_repo_desc_empty():
+    tree = _tree(["skills/x/SKILL.md"])
+    items = identify(tree, _repo(description=""), None)
+    assert items[0]["description"] == "x skill from anthropics/skills"

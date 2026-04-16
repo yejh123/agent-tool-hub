@@ -1,4 +1,4 @@
-"""Allow running as ``python -m agent_tool_hub``."""
+"""Enable ``python -m agent_tool_hub`` invocation."""
 
 from agent_tool_hub.cli import main
 

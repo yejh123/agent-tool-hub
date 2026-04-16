@@ -79,9 +79,10 @@ class GitHubClient:
             "license": license_info.get("spdx_id") if license_info else None,
             "language": raw.get("language"),
             "topics": raw.get("topics", []),
-            "updated_at": raw.get("updated_at"),
+            "updated_at": raw.get("updated_at") or raw.get("pushed_at"),
             "created_at": raw.get("created_at"),
             "owner_login": raw["owner"]["login"],
+            "default_branch": raw.get("default_branch") or "main",
         }
 
     async def _check_rate_limit(self, is_search: bool = False) -> None:
@@ -222,6 +223,34 @@ class GitHubClient:
                 return response.text
             except httpx.HTTPError as exc:
                 logger.warning(f"HTTP error fetching README for {full_name}: {exc}")
+                return None
+
+    async def fetch_raw_file(
+        self, full_name: str, path: str, ref: str, client: httpx.AsyncClient
+    ) -> str | None:
+        """Fetch the raw body of ``path`` at ``ref`` in ``full_name``.
+
+        Used primarily to read ``.claude-plugin/marketplace.json`` so the
+        plugin identifier can expand marketplace entries.
+        """
+        from urllib.parse import quote
+
+        encoded = quote(path, safe="/")
+        url = f"{API_BASE}/repos/{full_name}/contents/{encoded}?ref={ref}"
+        async with self._semaphore:
+            await self._check_rate_limit()
+            try:
+                response = await client.get(
+                    url,
+                    headers={**self.headers, "Accept": "application/vnd.github.raw+json"},
+                    timeout=REQUEST_TIMEOUT_SECONDS,
+                )
+                self._update_rate_limit(response)
+                if response.status_code != 200:
+                    return None
+                return response.text
+            except httpx.HTTPError as exc:
+                logger.warning(f"HTTP error fetching {path} in {full_name}: {exc}")
                 return None
 
     async def fetch_user(self, username: str, client: httpx.AsyncClient) -> dict | None:
