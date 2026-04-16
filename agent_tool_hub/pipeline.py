@@ -17,6 +17,7 @@ from agent_tool_hub.config import (
     DEFAULT_SEEDS_PATH,
 )
 from agent_tool_hub.content import ContentFetcher, SharedCache
+from agent_tool_hub.content.frontmatter import enrich_item_descriptions
 from agent_tool_hub.dedup import deduplicate
 from agent_tool_hub.filter import filter_items
 from agent_tool_hub.github_client import GitHubClient, resolve_token
@@ -279,6 +280,7 @@ async def _run_type(
     cache_dir: Path,
     ttl_hours: int,
     output_dir: Path,
+    enrich_descriptions: bool = False,
 ) -> list[AgentExtensionItem]:
     type_cache = PipelineCheckpoint(
         cache_dir=cache_dir / item_type.value, ttl_hours=ttl_hours
@@ -299,6 +301,23 @@ async def _run_type(
 
     deduped = deduplicate(filtered)
     type_cache.save(phase="03_deduped", data=[i.model_dump() for i in deduped])
+
+    if enrich_descriptions and item_type in {
+        AgentExtensionType.SKILL,
+        AgentExtensionType.SUBAGENT,
+        AgentExtensionType.COMMAND,
+        AgentExtensionType.PLUGIN,
+    }:
+        deduped = await enrich_item_descriptions(
+            items=deduped,
+            repos=shared.repos,
+            gh=gh,
+            client=client,
+            checkpoint=type_cache,
+        )
+        type_cache.save(
+            phase="03b_frontmatter", data=[i.model_dump() for i in deduped]
+        )
 
     enriched = await _enrich_items(
         items=deduped, gh=gh, client=client, checkpoint=type_cache
@@ -321,6 +340,7 @@ async def build_types(
     cache_dir: Path = DEFAULT_CACHE_DIR,
     ttl_hours: int = DEFAULT_CACHE_TTL_HOURS,
     no_cache: bool = False,
+    enrich_descriptions: bool = False,
 ) -> dict[AgentExtensionType, list[AgentExtensionItem]]:
     """Build catalogs for every requested type.
 
@@ -362,6 +382,7 @@ async def build_types(
                 cache_dir=cache_dir,
                 ttl_hours=ttl_hours,
                 output_dir=output_dir,
+                enrich_descriptions=enrich_descriptions,
             )
             for t in types
         ]

@@ -18037,46 +18037,6 @@
       "quality_score": 58.0
     },
     {
-      "item_id": "tree:redleaves/context-keeper:context-keeper",
-      "item_type": "mcp_server",
-      "name": "context-keeper",
-      "description": "🧠 LLM-Driven Intelligent Memory & Context Management System （AI记忆管理与智能上下文感知平台） AI记忆管理平台 | 智能上下文感知 | RAG检索增强生成  | 向量检索引擎",
-      "author": "redleaves",
-      "source_url": "https://github.com/redleaves/context-keeper",
-      "repo_full_name": "redleaves/context-keeper",
-      "path_in_repo": null,
-      "identified_from": "punkpeye/awesome-mcp-servers",
-      "stars": 143,
-      "forks": 10,
-      "license": "MIT",
-      "language": "Go",
-      "updated_at": "2026-04-07T06:58:03Z",
-      "created_at": "2025-07-26T09:33:03Z",
-      "topics": [
-        "ai-assistant",
-        "ai-assistants",
-        "ai-memory",
-        "context-awareness",
-        "go",
-        "golang",
-        "llm",
-        "programming-assistant",
-        "rag",
-        "retrieval-augmented-generation",
-        "vector-search"
-      ],
-      "author_followers": 1,
-      "contributors_count": 2,
-      "scores": {
-        "popularity": 0.318824192954038,
-        "recency": 0.9607894391523232,
-        "relevance": 0.7785,
-        "maintenance": 0.6804244033572651,
-        "credibility": 0.07525668186780549
-      },
-      "quality_score": 58.0
-    },
-    {
       "item_id": "tree:0xDAEF0F/job-searchoor:job-searchoor",
       "item_type": "mcp_server",
       "name": "job-searchoor",
@@ -18134,6 +18094,46 @@
         "relevance": 0.4315,
         "maintenance": 0.727670248696953,
         "credibility": 0.30102672747122194
+      },
+      "quality_score": 57.9
+    },
+    {
+      "item_id": "tree:redleaves/context-keeper:context-keeper",
+      "item_type": "mcp_server",
+      "name": "context-keeper",
+      "description": "🧠 LLM-Driven Intelligent Memory & Context Management System （AI记忆管理与智能上下文感知平台） AI记忆管理平台 | 智能上下文感知 | RAG检索增强生成  | 向量检索引擎",
+      "author": "redleaves",
+      "source_url": "https://github.com/redleaves/context-keeper",
+      "repo_full_name": "redleaves/context-keeper",
+      "path_in_repo": null,
+      "identified_from": "punkpeye/awesome-mcp-servers",
+      "stars": 143,
+      "forks": 10,
+      "license": "MIT",
+      "language": "Go",
+      "updated_at": "2026-04-07T06:58:03Z",
+      "created_at": "2025-07-26T09:33:03Z",
+      "topics": [
+        "ai-assistant",
+        "ai-assistants",
+        "ai-memory",
+        "context-awareness",
+        "go",
+        "golang",
+        "llm",
+        "programming-assistant",
+        "rag",
+        "retrieval-augmented-generation",
+        "vector-search"
+      ],
+      "author_followers": 1,
+      "contributors_count": 2,
+      "scores": {
+        "popularity": 0.318824192954038,
+        "recency": 0.9559974818331,
+        "relevance": 0.7785,
+        "maintenance": 0.6804244033572651,
+        "credibility": 0.07525668186780549
       },
       "quality_score": 57.9
     },
@@ -29022,55 +29022,6 @@
       "quality_score": 51.6
     },
     {
-      "item_id": "tree:mcpware/ui-annotator-mcp:ui-annotator-mcp",
-      "item_type": "mcp_server",
-      "name": "ui-annotator-mcp",
-      "description": "MCP server that annotates any web page with hover labels — zero extensions, works in any browser",
-      "author": "mcpware",
-      "source_url": "https://github.com/mcpware/ui-annotator-mcp",
-      "repo_full_name": "mcpware/ui-annotator-mcp",
-      "path_in_repo": null,
-      "identified_from": "punkpeye/awesome-mcp-servers",
-      "stars": 5,
-      "forks": 0,
-      "license": "MIT",
-      "language": "JavaScript",
-      "updated_at": "2026-03-25T06:50:49Z",
-      "created_at": "2026-03-19T19:51:55Z",
-      "topics": [
-        "accessibility",
-        "ai-tools",
-        "anthropic",
-        "automation",
-        "browser-automation",
-        "claude",
-        "claude-code",
-        "developer-tools",
-        "devtools",
-        "frontend",
-        "llm",
-        "llm-tools",
-        "mcp",
-        "mcp-server",
-        "model-context-protocol",
-        "open-source",
-        "reverse-proxy",
-        "typescript",
-        "web-development",
-        "web-scraping"
-      ],
-      "author_followers": 8,
-      "contributors_count": 1,
-      "scores": {
-        "popularity": 0.08405923866653547,
-        "recency": 0.9003245225862656,
-        "relevance": 0.744,
-        "maintenance": 0.6138351243484765,
-        "credibility": 0.23855803737834697
-      },
-      "quality_score": 51.5
-    },
-    {
       "item_id": "tree:kukapay/dune-analytics-mcp:dune-analytics-mcp",
       "item_type": "mcp_server",
       "name": "dune-analytics-mcp",
@@ -29095,34 +29046,6 @@
         "relevance": 0.48850000000000005,
         "maintenance": 0.6804244033572651,
         "credibility": 0.5475769795982987
-      },
-      "quality_score": 51.5
-    },
-    {
-      "item_id": "tree:mattjoyce/mcp-persona-sessions:mcp-persona-sessions",
-      "item_type": "mcp_server",
-      "name": "mcp-persona-sessions",
-      "description": "MCP server for persona-driven AI sessions: practice interviews, conduct guided reflection, and role-play conversations with realistic personas",
-      "author": "mattjoyce",
-      "source_url": "https://github.com/mattjoyce/mcp-persona-sessions",
-      "repo_full_name": "mattjoyce/mcp-persona-sessions",
-      "path_in_repo": null,
-      "identified_from": "punkpeye/awesome-mcp-servers",
-      "stars": 10,
-      "forks": 3,
-      "license": "GPL-3.0",
-      "language": "Python",
-      "updated_at": "2026-03-03T06:50:43Z",
-      "created_at": "2025-06-01T04:18:43Z",
-      "topics": [],
-      "author_followers": 33,
-      "contributors_count": 2,
-      "scores": {
-        "popularity": 0.16202327270069378,
-        "recency": 0.8065414401773269,
-        "relevance": 0.613,
-        "maintenance": 0.6804244033572651,
-        "credibility": 0.3828655725582586
       },
       "quality_score": 51.5
     },
@@ -29216,6 +29139,55 @@
       "quality_score": 51.4
     },
     {
+      "item_id": "tree:mcpware/ui-annotator-mcp:ui-annotator-mcp",
+      "item_type": "mcp_server",
+      "name": "ui-annotator-mcp",
+      "description": "MCP server that annotates any web page with hover labels — zero extensions, works in any browser",
+      "author": "mcpware",
+      "source_url": "https://github.com/mcpware/ui-annotator-mcp",
+      "repo_full_name": "mcpware/ui-annotator-mcp",
+      "path_in_repo": null,
+      "identified_from": "punkpeye/awesome-mcp-servers",
+      "stars": 5,
+      "forks": 0,
+      "license": "MIT",
+      "language": "JavaScript",
+      "updated_at": "2026-03-25T06:50:49Z",
+      "created_at": "2026-03-19T19:51:55Z",
+      "topics": [
+        "accessibility",
+        "ai-tools",
+        "anthropic",
+        "automation",
+        "browser-automation",
+        "claude",
+        "claude-code",
+        "developer-tools",
+        "devtools",
+        "frontend",
+        "llm",
+        "llm-tools",
+        "mcp",
+        "mcp-server",
+        "model-context-protocol",
+        "open-source",
+        "reverse-proxy",
+        "typescript",
+        "web-development",
+        "web-scraping"
+      ],
+      "author_followers": 8,
+      "contributors_count": 1,
+      "scores": {
+        "popularity": 0.08405923866653547,
+        "recency": 0.8958341352965282,
+        "relevance": 0.744,
+        "maintenance": 0.6138351243484765,
+        "credibility": 0.23855803737834697
+      },
+      "quality_score": 51.4
+    },
+    {
       "item_id": "tree:hyunjae-labs/lore:lore",
       "item_type": "mcp_server",
       "name": "lore",
@@ -29244,6 +29216,34 @@
       "quality_score": 51.4
     },
     {
+      "item_id": "tree:mattjoyce/mcp-persona-sessions:mcp-persona-sessions",
+      "item_type": "mcp_server",
+      "name": "mcp-persona-sessions",
+      "description": "MCP server for persona-driven AI sessions: practice interviews, conduct guided reflection, and role-play conversations with realistic personas",
+      "author": "mattjoyce",
+      "source_url": "https://github.com/mattjoyce/mcp-persona-sessions",
+      "repo_full_name": "mattjoyce/mcp-persona-sessions",
+      "path_in_repo": null,
+      "identified_from": "punkpeye/awesome-mcp-servers",
+      "stars": 10,
+      "forks": 3,
+      "license": "GPL-3.0",
+      "language": "Python",
+      "updated_at": "2026-03-03T06:50:43Z",
+      "created_at": "2025-06-01T04:18:43Z",
+      "topics": [],
+      "author_followers": 33,
+      "contributors_count": 2,
+      "scores": {
+        "popularity": 0.16202327270069378,
+        "recency": 0.8025187979624785,
+        "relevance": 0.613,
+        "maintenance": 0.6804244033572651,
+        "credibility": 0.3828655725582586
+      },
+      "quality_score": 51.4
+    },
+    {
       "item_id": "tree:chunkydotdev/bldbl-mcp:bldbl-mcp",
       "item_type": "mcp_server",
       "name": "bldbl-mcp",
@@ -29268,37 +29268,6 @@
         "relevance": 0.43000000000000005,
         "maintenance": 0.727670248696953,
         "credibility": 0.3450490642925899
-      },
-      "quality_score": 51.3
-    },
-    {
-      "item_id": "tree:AdsMCP/tiktok-ads-mcp-server:tiktok-ads-mcp-server",
-      "item_type": "mcp_server",
-      "name": "tiktok-ads-mcp-server",
-      "description": "TikTok Ads MCP Server – Model Context Protocol Server for TikTok Ads Marketing API Integration",
-      "author": "AdsMCP",
-      "source_url": "https://github.com/AdsMCP/tiktok-ads-mcp-server",
-      "repo_full_name": "AdsMCP/tiktok-ads-mcp-server",
-      "path_in_repo": null,
-      "identified_from": "punkpeye/awesome-mcp-servers",
-      "stars": 26,
-      "forks": 10,
-      "license": "MIT",
-      "language": "Python",
-      "updated_at": "2026-04-02T06:51:26Z",
-      "created_at": "2025-09-16T14:35:44Z",
-      "topics": [
-        "marketing-api",
-        "mcp-server"
-      ],
-      "author_followers": 2,
-      "contributors_count": 1,
-      "scores": {
-        "popularity": 0.24029066935983565,
-        "recency": 0.9370674633774034,
-        "relevance": 0.621,
-        "maintenance": 0.6138351243484765,
-        "credibility": 0.11927901868917348
       },
       "quality_score": 51.3
     },
@@ -29399,6 +29368,37 @@
         "relevance": 0.49750000000000005,
         "maintenance": 0.6804244033572651,
         "credibility": 0.5475769795982987
+      },
+      "quality_score": 51.2
+    },
+    {
+      "item_id": "tree:AdsMCP/tiktok-ads-mcp-server:tiktok-ads-mcp-server",
+      "item_type": "mcp_server",
+      "name": "tiktok-ads-mcp-server",
+      "description": "TikTok Ads MCP Server – Model Context Protocol Server for TikTok Ads Marketing API Integration",
+      "author": "AdsMCP",
+      "source_url": "https://github.com/AdsMCP/tiktok-ads-mcp-server",
+      "repo_full_name": "AdsMCP/tiktok-ads-mcp-server",
+      "path_in_repo": null,
+      "identified_from": "punkpeye/awesome-mcp-servers",
+      "stars": 26,
+      "forks": 10,
+      "license": "MIT",
+      "language": "Python",
+      "updated_at": "2026-04-02T06:51:26Z",
+      "created_at": "2025-09-16T14:35:44Z",
+      "topics": [
+        "marketing-api",
+        "mcp-server"
+      ],
+      "author_followers": 2,
+      "contributors_count": 1,
+      "scores": {
+        "popularity": 0.24029066935983565,
+        "recency": 0.9323938199059483,
+        "relevance": 0.621,
+        "maintenance": 0.6138351243484765,
+        "credibility": 0.11927901868917348
       },
       "quality_score": 51.2
     },
@@ -30967,34 +30967,6 @@
       "quality_score": 49.8
     },
     {
-      "item_id": "tree:kukapay/polymarket-predictions-mcp:polymarket-predictions-mcp",
-      "item_type": "mcp_server",
-      "name": "polymarket-predictions-mcp",
-      "description": "An MCP server that delivers real-time market odds from Polymarket.",
-      "author": "kukapay",
-      "source_url": "https://github.com/kukapay/polymarket-predictions-mcp",
-      "repo_full_name": "kukapay/polymarket-predictions-mcp",
-      "path_in_repo": null,
-      "identified_from": "punkpeye/awesome-mcp-servers",
-      "stars": 3,
-      "forks": 2,
-      "license": "MIT",
-      "language": "Python",
-      "updated_at": "2026-03-17T06:57:58Z",
-      "created_at": "2025-09-23T08:30:36Z",
-      "topics": [],
-      "author_followers": 154,
-      "contributors_count": 1,
-      "scores": {
-        "popularity": 0.10428677087349537,
-        "recency": 0.8650222931107413,
-        "relevance": 0.499,
-        "maintenance": 0.6138351243484765,
-        "credibility": 0.5475769795982987
-      },
-      "quality_score": 49.8
-    },
-    {
       "item_id": "tree:bh-rat/context-awesome:context-awesome",
       "item_type": "mcp_server",
       "name": "context-awesome",
@@ -31120,6 +31092,34 @@
         "relevance": 0.5185,
         "maintenance": 0.6138351243484765,
         "credibility": 0.3537394965069415
+      },
+      "quality_score": 49.7
+    },
+    {
+      "item_id": "tree:kukapay/polymarket-predictions-mcp:polymarket-predictions-mcp",
+      "item_type": "mcp_server",
+      "name": "polymarket-predictions-mcp",
+      "description": "An MCP server that delivers real-time market odds from Polymarket.",
+      "author": "kukapay",
+      "source_url": "https://github.com/kukapay/polymarket-predictions-mcp",
+      "repo_full_name": "kukapay/polymarket-predictions-mcp",
+      "path_in_repo": null,
+      "identified_from": "punkpeye/awesome-mcp-servers",
+      "stars": 3,
+      "forks": 2,
+      "license": "MIT",
+      "language": "Python",
+      "updated_at": "2026-03-17T06:57:58Z",
+      "created_at": "2025-09-23T08:30:36Z",
+      "topics": [],
+      "author_followers": 154,
+      "contributors_count": 1,
+      "scores": {
+        "popularity": 0.10428677087349537,
+        "recency": 0.8607079764250578,
+        "relevance": 0.499,
+        "maintenance": 0.6138351243484765,
+        "credibility": 0.5475769795982987
       },
       "quality_score": 49.7
     },
@@ -32401,34 +32401,6 @@
       "quality_score": 47.9
     },
     {
-      "item_id": "tree:imatza-rh/mcp-zuul:mcp-zuul",
-      "item_type": "mcp_server",
-      "name": "mcp-zuul",
-      "description": "MCP server for Zuul CI — read-only access to builds, logs, status, and jobs",
-      "author": "imatza-rh",
-      "source_url": "https://github.com/imatza-rh/mcp-zuul",
-      "repo_full_name": "imatza-rh/mcp-zuul",
-      "path_in_repo": null,
-      "identified_from": "punkpeye/awesome-mcp-servers",
-      "stars": 5,
-      "forks": 2,
-      "license": "Apache-2.0",
-      "language": "Python",
-      "updated_at": "2026-04-14T06:51:41Z",
-      "created_at": "2026-03-04T21:32:34Z",
-      "topics": [],
-      "author_followers": 2,
-      "contributors_count": 2,
-      "scores": {
-        "popularity": 0.1233089046357357,
-        "recency": 0.9950124791926823,
-        "relevance": 0.5125,
-        "maintenance": 0.6804244033572651,
-        "credibility": 0.11927901868917348
-      },
-      "quality_score": 47.8
-    },
-    {
       "item_id": "tree:mordor-forge/trident-mcp:trident-mcp",
       "item_type": "mcp_server",
       "name": "trident-mcp",
@@ -32483,6 +32455,34 @@
         "credibility": 0.33055123494848043
       },
       "quality_score": 47.8
+    },
+    {
+      "item_id": "tree:imatza-rh/mcp-zuul:mcp-zuul",
+      "item_type": "mcp_server",
+      "name": "mcp-zuul",
+      "description": "MCP server for Zuul CI — read-only access to builds, logs, status, and jobs",
+      "author": "imatza-rh",
+      "source_url": "https://github.com/imatza-rh/mcp-zuul",
+      "repo_full_name": "imatza-rh/mcp-zuul",
+      "path_in_repo": null,
+      "identified_from": "punkpeye/awesome-mcp-servers",
+      "stars": 5,
+      "forks": 2,
+      "license": "Apache-2.0",
+      "language": "Python",
+      "updated_at": "2026-04-14T06:51:41Z",
+      "created_at": "2026-03-04T21:32:34Z",
+      "topics": [],
+      "author_followers": 2,
+      "contributors_count": 2,
+      "scores": {
+        "popularity": 0.1233089046357357,
+        "recency": 0.9900498337491681,
+        "relevance": 0.5125,
+        "maintenance": 0.6804244033572651,
+        "credibility": 0.11927901868917348
+      },
+      "quality_score": 47.7
     },
     {
       "item_id": "tree:mcpdotdirect/starknet-mcp-server:starknet-mcp-server",
@@ -36963,12 +36963,12 @@
       "contributors_count": 1,
       "scores": {
         "popularity": 0.14155896000843732,
-        "recency": 0.5460744266397094,
+        "recency": 0.5433508690744998,
         "relevance": 0.41350000000000003,
         "maintenance": 0.1138351243484765,
         "credibility": 0.15051336373561097
       },
-      "quality_score": 28.8
+      "quality_score": 28.7
     },
     {
       "item_id": "tree:Zolo-Ryan/MarketAuxMcpServer:MarketAuxMcpServer",

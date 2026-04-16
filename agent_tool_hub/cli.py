@@ -76,6 +76,16 @@ def _shared_options(command: click.Command) -> click.Command:
             help="Ignore cached shared artifacts and refetch from GitHub.",
         ),
         click.option(
+            "--enrich-descriptions",
+            is_flag=True,
+            default=False,
+            help=(
+                "Fetch per-item markdown frontmatter to get per-skill/agent "
+                "names and descriptions. Adds one API call per item "
+                "(skill/subagent/command/plugin only)."
+            ),
+        ),
+        click.option(
             "-v",
             "--verbose",
             is_flag=True,
@@ -125,6 +135,7 @@ def build_cmd(
     cache_dir: Path,
     cache_ttl: int,
     no_cache: bool,
+    enrich_descriptions: bool,
     verbose: bool,
     stats: bool,
 ) -> None:
@@ -139,6 +150,7 @@ def build_cmd(
             cache_dir=cache_dir,
             ttl_hours=cache_ttl,
             no_cache=no_cache,
+            enrich_descriptions=enrich_descriptions,
         )
     )
     if stats:
@@ -153,6 +165,7 @@ def build_all_cmd(
     cache_dir: Path,
     cache_ttl: int,
     no_cache: bool,
+    enrich_descriptions: bool,
     verbose: bool,
     stats: bool,
 ) -> None:
@@ -166,6 +179,7 @@ def build_all_cmd(
             cache_dir=cache_dir,
             ttl_hours=cache_ttl,
             no_cache=no_cache,
+            enrich_descriptions=enrich_descriptions,
         )
     )
     if stats:

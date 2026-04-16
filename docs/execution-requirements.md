@@ -140,3 +140,56 @@ Before declaring the refactor done, all of the following must hold:
   - **Decision**: Proceed to Round 2 to address the two cosmetic issues
     and investigate whether score distribution warrants parameter
     retuning for mcp_server.
+
+### Round 2 — per-item frontmatter enrichment (2026-04-16)
+
+- **Issue**: Skill / subagent / command / plugin descriptions all fell
+  back to the repo-level description. For skills this meant all 185
+  items from `affaan-m/everything-claude-code` shared one sentence.
+  Plugins had no per-item metadata at all — the `name` came from the
+  directory slug.
+- **Tuning plan**:
+  1. Add opt-in CLI flag `--enrich-descriptions` (only 4 types, since
+     hook and mcp_server don't have a canonical per-item file).
+  2. New module `agent_tool_hub/content/frontmatter.py`:
+     - `_primary_metadata_path()` returns the file whose metadata
+       defines each item: `<path>/SKILL.md` for skills, `<path>.md`
+       itself for subagent/command, `<path>/.claude-plugin/plugin.json`
+       (or `.claude-plugin/plugin.json` at repo root for path-C
+       fallback) for plugins.
+     - `_parse_metadata()` dispatches YAML (via PyYAML — handles block
+       scalars `|` and `>` correctly) vs JSON based on file extension.
+     - `enrich_item_descriptions()` is async, fetches every file
+       concurrently, and checkpoints partial state keyed by
+       `item_id` so interrupted runs resume cheaply.
+  3. Wire between dedup and contributors/followers enrichment in
+     `pipeline._run_type`. Save a `03b_frontmatter` checkpoint.
+  4. **Rule fix**: originally only overwrote if new description was
+     longer than the existing one, which wrongly rejected shorter-but-
+     accurate frontmatter descriptions in favour of long repo blurbs.
+     Changed to unconditionally prefer the frontmatter description when
+     present.
+- **Result**:
+  - Wall-clock: warm-cache `build-all --enrich-descriptions` runs in
+    **~4 seconds** end-to-end (shared cache hit; frontmatter cache hit
+    per type). Cold-frontmatter run for 807 skills took ~9s
+    (≈ 85 items/sec).
+  - Description coverage (items overwritten with real per-item desc):
+    - skill **785 / 807** items.
+    - subagent **244 / 330** items.
+    - command **258 / 484** items.
+    - plugin **115 / 122** items (after switching the plugin path
+      from `README.md` to `.claude-plugin/plugin.json`).
+  - Sibling-sharing-description count (proxy for repo-level fallback):
+    skill 20, subagent 85, command 199, plugin 9. Down from
+    essentially "everything in a repo shares one description" before.
+  - **Standing criteria audit** (re-run after changes): unique item_ids,
+    sorted desc order, quality_score > 0 — all still PASS across 6
+    catalogs.
+  - API cost: ~1,700 extra GET calls on cold cache (one per
+    skill+subagent+command+plugin item). Sits well under the 5,000/hr
+    core pool.
+  - **Decision**: Enrichment is worth the call cost. Leave it behind an
+    opt-in flag (default off) so fast iteration is unaffected. Plugin
+    manifest fetch is particularly high-signal because it also surfaces
+    `plugin.json`'s `author`/`version` for future use.
