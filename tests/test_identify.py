@@ -1,8 +1,16 @@
 """Tests for agent_tool_hub.identify."""
 
+from agent_tool_hub.content.orchestrate import SharedCache
 from agent_tool_hub.identifiers.base import IdentifiedItem
-from agent_tool_hub.identify import _source_url, _to_agent_item, identify_repo
-from agent_tool_hub.models import AgentExtensionType, RepoMetadata
+from agent_tool_hub.identify import (
+    _source_url,
+    _to_agent_item,
+    identify_all,
+    identify_repo,
+    validate_seed_coverage,
+)
+from agent_tool_hub.models import AgentExtensionItem, AgentExtensionType, RepoMetadata
+from agent_tool_hub.seeds import Seeds
 
 
 def _repo(**overrides) -> RepoMetadata:
@@ -106,3 +114,108 @@ def test_identify_repo_isolates_per_repo_failures(caplog):
         marketplace_contents=None,
     )
     assert len(items) >= 1
+
+
+def _shared_cache(
+    repos: dict[str, RepoMetadata] | None = None,
+    trees: dict[str, list[dict]] | None = None,
+    links_by_source: dict | None = None,
+) -> SharedCache:
+    return SharedCache(
+        awesome_slugs=list((repos or {}).keys()),
+        readmes={},
+        links_by_source=links_by_source or {},
+        repos=repos or {},
+        trees=trees or {},
+    )
+
+
+def test_identify_all_deduplicates_repo_subpath():
+    """Same (repo, subpath=None) from two types should only be scanned once."""
+    repo = _repo(full_name="owner/skills-repo")
+    shared = _shared_cache(
+        repos={"owner/skills-repo": repo},
+        trees={"owner/skills-repo": _tree(["skills/s1/SKILL.md"])},
+    )
+    seeds: Seeds = {
+        AgentExtensionType.SKILL: ["owner/skills-repo"],
+        AgentExtensionType.HOOK: ["owner/skills-repo"],
+    }
+    items = identify_all(
+        shared=shared,
+        seeds=seeds,
+        types=[AgentExtensionType.SKILL, AgentExtensionType.HOOK],
+        marketplace_cache={},
+    )
+    # Should find skill items but not duplicate them
+    skill_items = [i for i in items if i.item_type == AgentExtensionType.SKILL]
+    assert len(skill_items) == 1
+
+
+def test_identify_all_includes_awesome_links():
+    """Items linked from awesome READMEs should be scanned."""
+    awesome_repo = _repo(full_name="user/awesome-list")
+    linked_repo = _repo(full_name="other/skills-pkg")
+    shared = _shared_cache(
+        repos={
+            "user/awesome-list": awesome_repo,
+            "other/skills-pkg": linked_repo,
+        },
+        trees={
+            "user/awesome-list": [],
+            "other/skills-pkg": _tree(["skills/s1/SKILL.md"]),
+        },
+        links_by_source={
+            "user/awesome-list": [
+                {"full_name": "other/skills-pkg", "subpath": None},
+            ],
+        },
+    )
+    seeds: Seeds = {
+        AgentExtensionType.SKILL: ["user/awesome-list"],
+    }
+    items = identify_all(
+        shared=shared,
+        seeds=seeds,
+        types=[AgentExtensionType.SKILL],
+        marketplace_cache={},
+    )
+    skill_items = [i for i in items if i.item_type == AgentExtensionType.SKILL]
+    assert any(i.repo_full_name == "other/skills-pkg" for i in skill_items)
+
+
+def test_validate_seed_coverage_warns_on_empty(caplog):
+    """Seeds that yield 0 items should trigger a warning."""
+    seeds: Seeds = {
+        AgentExtensionType.SKILL: ["dead/repo"],
+    }
+    validate_seed_coverage(
+        seeds=seeds,
+        items=[],
+        types=[AgentExtensionType.SKILL],
+    )
+    assert "dead/repo" in caplog.text
+    assert "yielded 0 items" in caplog.text
+
+
+def test_validate_seed_coverage_no_warning_when_items_found(caplog):
+    """Seeds that yield items should not trigger a warning."""
+    item = AgentExtensionItem(
+        item_id="tree:owner/repo:skills/s1",
+        item_type=AgentExtensionType.SKILL,
+        name="s1",
+        description="A skill",
+        author="owner",
+        source_url="https://github.com/owner/repo/tree/main/skills/s1",
+        repo_full_name="owner/repo",
+        identified_from="direct",
+    )
+    seeds: Seeds = {
+        AgentExtensionType.SKILL: ["owner/repo"],
+    }
+    validate_seed_coverage(
+        seeds=seeds,
+        items=[item],
+        types=[AgentExtensionType.SKILL],
+    )
+    assert "yielded 0 items" not in caplog.text

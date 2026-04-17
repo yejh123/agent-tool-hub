@@ -1,9 +1,11 @@
 """Repo-level identification: run all identifiers on one repo."""
 
+from agent_tool_hub.content.orchestrate import SharedCache
 from agent_tool_hub.identifiers import IDENTIFIERS
 from agent_tool_hub.identifiers.base import IdentifiedItem, build_item_id
 from agent_tool_hub.identifiers.plugin import identify_with_marketplace
 from agent_tool_hub.models import AgentExtensionItem, AgentExtensionType, RepoMetadata
+from agent_tool_hub.seeds import Seeds
 from agent_tool_hub.utils import get_logger
 
 logger = get_logger(__name__)
@@ -87,3 +89,86 @@ def identify_repo(
                 )
             )
     return items
+
+
+def identify_all(
+    *,
+    shared: SharedCache,
+    seeds: Seeds,
+    types: list[AgentExtensionType],
+    marketplace_cache: dict[str, dict[str, str]],
+) -> list[AgentExtensionItem]:
+    """Build deduplicated (repo, subpath) pairs, run identify_repo on each.
+
+    Iterates all seeds across requested types in YAML order.
+    For each seed slug, collects direct repos and awesome-linked repos.
+    Each unique (repo_full_name, subpath) combo gets one identify_repo call.
+    The identified_from field records the first seed slug that linked to it.
+    """
+    seen_keys: set[tuple[str, str | None]] = set()
+    all_items: list[AgentExtensionItem] = []
+
+    for item_type in types:
+        for slug in seeds.get(item_type, []):
+            # Direct seed — repo-level scan
+            repo = shared.repos.get(slug)
+            if repo is not None:
+                key = (slug, None)
+                if key not in seen_keys:
+                    seen_keys.add(key)
+                    all_items.extend(
+                        identify_repo(
+                            repo=repo,
+                            tree=shared.trees.get(slug, []),
+                            subpath=None,
+                            identified_from="direct",
+                            marketplace_contents=marketplace_cache.get(slug),
+                        )
+                    )
+
+            # Awesome links from this seed's README
+            for link in shared.links_by_source.get(slug, []):
+                target = link["full_name"]
+                subpath = link["subpath"]
+                linked_repo = shared.repos.get(target)
+                if linked_repo is None:
+                    continue
+                key = (target, subpath)
+                if key in seen_keys:
+                    continue
+                seen_keys.add(key)
+                all_items.extend(
+                    identify_repo(
+                        repo=linked_repo,
+                        tree=shared.trees.get(target, []),
+                        subpath=subpath,
+                        identified_from=slug,
+                        marketplace_contents=marketplace_cache.get(target),
+                    )
+                )
+
+    return all_items
+
+
+def validate_seed_coverage(
+    *,
+    seeds: Seeds,
+    items: list[AgentExtensionItem],
+    types: list[AgentExtensionType],
+) -> None:
+    """Warn if any seed slug yielded 0 items for its declared type.
+
+    Checks items where identified_from matches the slug or
+    repo_full_name matches the slug (catches direct seeds).
+    Build continues regardless — validation is advisory.
+    """
+    for item_type in types:
+        for slug in seeds.get(item_type, []):
+            count = sum(
+                1
+                for item in items
+                if item.item_type == item_type
+                and (item.identified_from == slug or item.repo_full_name == slug)
+            )
+            if count == 0:
+                logger.warning(f"seed [{item_type.value}] {slug} yielded 0 items")
