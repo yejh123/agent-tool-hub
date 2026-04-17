@@ -20,6 +20,7 @@ from agent_tool_hub.config import (
     DEFAULT_CACHE_TTL_HOURS,
     DEFAULT_OUTPUT_DIR,
     DEFAULT_SEEDS_PATH,
+    LOG_DIR,
     QUALITY_TIERS,
     PipelineConfig,
 )
@@ -75,6 +76,12 @@ def _shared_options(command: click.Command) -> click.Command:
             default=False,
             help="Print a quality-tier histogram after each type finishes.",
         ),
+        click.option(
+            "--log-file",
+            type=click.Path(dir_okay=False, path_type=Path),
+            default=None,
+            help="Write log output to this exact path instead of the default logs/ directory.",
+        ),
         click.option("-v", "--verbose", is_flag=True, default=False, help="Enable debug logging."),
     ]
     for option in reversed(options):
@@ -111,9 +118,7 @@ def _print_type_stats(
     has_desc = sum(1 for i in items if i.description)
     has_readme = sum(1 for i in items if i.readme_description)
     has_fm = sum(1 for i in items if i.frontmatter)
-    has_any = sum(
-        1 for i in items if i.description or i.readme_description
-    )
+    has_any = sum(1 for i in items if i.description or i.readme_description)
     click.echo("\n  Description Coverage")
     click.echo(_stat_line("per-item (metadata)", has_desc, total))
     click.echo(_stat_line("readme_description", has_readme, total))
@@ -130,9 +135,7 @@ def _print_type_stats(
             if not i.is_valid:
                 for err in i.validation_errors.get("errors", []):
                     error_counts[err] = error_counts.get(err, 0) + 1
-        for reason, count in sorted(
-            error_counts.items(), key=lambda x: -x[1]
-        ):
+        for reason, count in sorted(error_counts.items(), key=lambda x: -x[1]):
             click.echo(f"      {reason:<38} {count:>3}")
 
     # -- Repo diversity --
@@ -176,9 +179,10 @@ def build_catalog_cmd(
     no_cache: bool,
     verbose: bool,
     stats: bool,
+    log_file: Path | None,
 ) -> None:
     """Build a single <type> catalog."""
-    setup_logging(verbose=verbose)
+    setup_logging(verbose=verbose, log_dir=LOG_DIR, log_file=log_file)
     selected = AgentExtensionType(item_type)
     config = PipelineConfig(
         seeds_path=seeds,
@@ -202,9 +206,10 @@ def build_all_catalogs_cmd(
     no_cache: bool,
     verbose: bool,
     stats: bool,
+    log_file: Path | None,
 ) -> None:
     """Build catalogs for all six types in one shared-fetch run."""
-    setup_logging(verbose=verbose)
+    setup_logging(verbose=verbose, log_dir=LOG_DIR, log_file=log_file)
     config = PipelineConfig(
         seeds_path=seeds,
         output_dir=output_dir,

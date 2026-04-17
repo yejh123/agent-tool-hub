@@ -100,21 +100,11 @@ async def _build_catalog_for_type(
 
     if config.enrich_descriptions:
         items = await enrich_item_descriptions(
-            items=items,
-            repos=shared.repos,
-            gh=gh,
-            client=client,
-            checkpoint=checkpoint,
+            items=items, repos=shared.repos, gh=gh, client=client, checkpoint=checkpoint
         )
-    items = await enrich_github_counts(
-        items=items, gh=gh, client=client, checkpoint=checkpoint
-    )
+    items = await enrich_github_counts(items=items, gh=gh, client=client, checkpoint=checkpoint)
     items = await enrich_readme_descriptions(
-        items=items,
-        repos=shared.repos,
-        gh=gh,
-        client=client,
-        checkpoint=checkpoint,
+        items=items, repos=shared.repos, gh=gh, client=client, checkpoint=checkpoint
     )
     items = validate_items(items=items)
     items = score_items(items)

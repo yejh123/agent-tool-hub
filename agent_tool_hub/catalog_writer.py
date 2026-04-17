@@ -12,9 +12,7 @@ logger = get_logger(__name__)
 
 
 def write_catalog(
-    item_type: AgentExtensionType,
-    items: list[AgentExtensionItem],
-    output_dir: Path,
+    item_type: AgentExtensionType, items: list[AgentExtensionItem], output_dir: Path
 ) -> Path:
     """Write a typed catalog JSON file atomically.
 
@@ -29,8 +27,7 @@ def write_catalog(
     )
     out_path = output_dir / f"agent-{item_type.value}.json"
     atomic_write_text(
-        path=out_path,
-        content=json.dumps(catalog.model_dump(), indent=2, ensure_ascii=False),
+        path=out_path, content=json.dumps(catalog.model_dump(), indent=2, ensure_ascii=False)
     )
     logger.info(f"wrote {out_path} ({len(items)} items)")
     return out_path
