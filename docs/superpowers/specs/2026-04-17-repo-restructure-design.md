@@ -80,7 +80,7 @@ agent_tool_hub/
 │
 ├── identify/                     # was identifiers/ + identify.py
 │   ├── __init__.py               # IDENTIFIERS registry
-│   ├── runner.py                 # identify_repo, identify_all, validate_seed_coverage
+│   ├── runner.py                 # identify_repo_items, identify_all_items, validate_seed_coverage
 │   ├── base.py
 │   ├── skill.py
 │   ├── subagent.py
@@ -127,6 +127,33 @@ agent_tool_hub/
 - `filter.py`, `dedup.py`, `score.py`
 - Every `identify/*.py` matcher (`skill.py`, `subagent.py`, etc.)
 
+### Function renames
+
+Names that currently don't reveal intent at a glance:
+
+| Before | After | Reason |
+|--------|-------|--------|
+| `pipeline.build_types` | `pipeline.build_catalogs` | The output is catalog JSON files, not "types." Name should reveal output. |
+| `cli.build_cmd` | `cli.build_catalog_cmd` | Matches `build_catalogs`. CLI subcommand string stays as `build` (user-visible, no breakage). |
+| `cli.build_all_cmd` | `cli.build_all_catalogs_cmd` | Same. CLI subcommand stays as `build-all`. |
+| `identify.identify_all` | `identify.identify_all_items` | What's identified across all types is items; "all" alone is vague. |
+| `identify.identify_repo` | `identify.identify_repo_items` | Returns items found in a repo, not the repo itself. |
+| `seeds.union_awesome_repos` | `seeds.collect_awesome_repo_slugs` | Returns a deduplicated slug list; "collect" + return type makes the shape explicit. |
+| `pipeline.enrich_repo_metadata` | `enrich.github_counts.enrich_github_counts` | Says "metadata" but only fetches contributor + follower counts. |
+| `fetch.awesome_readmes.save_links` | `fetch.awesome_readmes.save_links_checkpoint` | Clarifies the destination is the pipeline checkpoint, not arbitrary disk. |
+| `github_client.GitHubClient.parse_repo_data` | `github_client.GitHubClient.parse_repo_response` | `data` is a CLAUDE.md-flagged vague noun; this parses a GitHub API response. |
+| `fetch.repo_metadata._parsed_to_metadata` | `fetch.repo_metadata._api_response_to_metadata` | Says what's being converted, not just that it was "parsed." |
+| `identify.runner._to_agent_item` | `identify.runner._identified_to_agent_item` | Names the source type (`IdentifiedItem`), not just the target. |
+| `cli._print_stats` | `cli._print_type_stats` | Clarifies stats are per-type. |
+
+Names explicitly kept because they're clear in context:
+
+- `filter_items`, `score_items`, `validate_items`, `deduplicate` — verb + domain noun.
+- `identify` (per-type matcher) — qualified by module (`skill.identify`).
+- `fetch_*` family — all say what they fetch.
+- `main()` — click convention.
+- Private helpers like `_popularity`, `_recency`, `_normalize_name` — local scope, clear from module context.
+
 ### Field renames on Pydantic models
 
 | Model | Before | After | Reason |
@@ -139,7 +166,7 @@ agent_tool_hub/
 `pipeline.py` stays as plain function composition — no `Pipeline` class, no `Stage` interface. Two functions:
 
 ```python
-async def build_types(
+async def build_catalogs(
     types: list[AgentExtensionType],
     config: PipelineConfig | None = None,
     gh: GitHubClient | None = None,
@@ -160,7 +187,7 @@ async def build_types(
             if AgentExtensionType.PLUGIN in types
             else {}
         )
-        all_items = identify_all(
+        all_items = identify_all_items(
             shared=shared, seeds=seeds, types=types, marketplace_cache=marketplace_cache
         )
         validate_seed_coverage(seeds=seeds, items=all_items, types=types)
@@ -214,7 +241,7 @@ async def _build_type_catalog(
 
 ### Why this shape
 
-1. **Stages are heterogeneous.** `fetch_shared_content` returns a `SharedCache`. `identify_all` returns a list. Enrichers mutate in place. `write_catalog` has side effects only. Forcing them into a uniform `Stage.run(context) -> context` interface requires a bag-of-state context object that accumulates responsibility.
+1. **Stages are heterogeneous.** `fetch_shared_content` returns a `SharedCache`. `identify_all_items` returns a list. Enrichers mutate in place. `write_catalog` has side effects only. Forcing them into a uniform `Stage.run(context) -> context` interface requires a bag-of-state context object that accumulates responsibility.
 2. **Two differently-shaped loops.** Shared fetch runs once; per-type postprocessing runs six times with its own checkpoint. A flat stage list doesn't express this.
 3. **Conditional stages.** `fetch_marketplace_files` only runs when `PLUGIN` is in scope. A declarative registry makes this awkward.
 4. **Test seam via default parameters.** `gh: GitHubClient | None = None` lets tests inject a mock without constructing one; production defaults to `resolve_token()`. Same pattern can extend to `httpx.AsyncClient` if tests need it.
@@ -265,11 +292,12 @@ The async-batching pattern repeats in 4 call sites with slightly different post-
 
 ## Impact on Tests
 
-Test files update in three ways only:
+Test files update in four ways only:
 
 1. **Import paths.** e.g., `from agent_tool_hub.identifiers.skill import ...` → `from agent_tool_hub.identify.skill import ...`. `from agent_tool_hub.utils import get_logger` → `from agent_tool_hub.utils.logging import get_logger`. Mechanical.
 2. **Field access.** `item.extra` → `item.validation_errors`, `catalog.version` → `catalog.generated_on`. Mechanical.
-3. **Test file renames.** `tests/test_content_awesome.py` → `tests/test_fetch_awesome.py` (tracking its module's move). No logic changes.
+3. **Function name references.** e.g., `build_types` → `build_catalogs`, `identify_all` → `identify_all_items`. See "Function renames." Mechanical find-and-replace.
+4. **Test file renames.** `tests/test_content_awesome.py` → `tests/test_fetch_awesome.py` (tracking its module's move). No logic changes.
 
 No test logic changes. If a test fails for any reason beyond import/attribute renames, the restructure has introduced a regression and must be fixed before landing.
 
