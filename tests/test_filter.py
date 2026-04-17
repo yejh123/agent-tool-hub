@@ -4,27 +4,44 @@ from agent_tool_hub.filter import filter_items
 from agent_tool_hub.models import AgentExtensionItem, AgentExtensionType
 
 
-def _item(**overrides) -> AgentExtensionItem:
-    base = {
-        "item_id": "test:acme/widget:foo",
-        "item_type": AgentExtensionType.PLUGIN,
-        "name": "foo",
-        "description": "a plugin",
-        "author": "acme",
-        "source_url": "https://github.com/acme/widget/tree/main/foo",
-        "repo_full_name": "acme/widget",
-        "path_in_repo": "foo",
-        "identified_from": "direct",
-        "stars": 50,
-        "forks": 5,
-        "license": "MIT",
-        "language": "Python",
-        "updated_at": "2026-04-01T00:00:00Z",
-        "created_at": "2024-01-01T00:00:00Z",
-        "topics": [],
-    }
-    base.update(overrides)
-    return AgentExtensionItem(**base)
+def _item(
+    item_id: str = "test:acme/widget:foo",
+    item_type: AgentExtensionType = AgentExtensionType.PLUGIN,
+    name: str = "foo",
+    description: str | None = "a plugin",
+    repo_description: str = "A test repo",
+    author: str = "acme",
+    source_url: str = "https://github.com/acme/widget/tree/main/foo",
+    repo_full_name: str = "acme/widget",
+    path_in_repo: str | None = "foo",
+    identified_from: str = "direct",
+    stars: int = 50,
+    forks: int = 5,
+    license: str = "MIT",
+    language: str = "Python",
+    updated_at: str = "2026-04-01T00:00:00Z",
+    created_at: str = "2024-01-01T00:00:00Z",
+    topics: list[str] | None = None,
+) -> AgentExtensionItem:
+    return AgentExtensionItem(
+        item_id=item_id,
+        item_type=item_type,
+        name=name,
+        description=description,
+        repo_description=repo_description,
+        author=author,
+        source_url=source_url,
+        repo_full_name=repo_full_name,
+        path_in_repo=path_in_repo,
+        identified_from=identified_from,
+        stars=stars,
+        forks=forks,
+        license=license,
+        language=language,
+        updated_at=updated_at,
+        created_at=created_at,
+        topics=topics if topics is not None else [],
+    )
 
 
 def test_filter_items_drops_test_fixture_paths():

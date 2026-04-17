@@ -30,12 +30,15 @@ def test_agent_item_minimum_fields():
         item_id="test:owner/repo:skill-name",
         item_type=AgentExtensionType.SKILL,
         name="test-skill",
-        description="A test skill",
+        description=None,
+        repo_description="A test repo",
         author="owner",
         source_url="https://github.com/owner/repo",
         repo_full_name="owner/repo",
     )
     assert item.name == "test-skill"
+    assert item.description is None
+    assert item.repo_description == "A test repo"
     assert item.author == "owner"
     assert item.stars == 0
     assert item.path_in_repo is None
@@ -48,7 +51,8 @@ def test_agent_item_identified_from_override():
         item_id="test:owner/repo:x",
         item_type=AgentExtensionType.SKILL,
         name="x",
-        description="x",
+        description=None,
+        repo_description="A repo",
         author="owner",
         source_url="https://github.com/owner/repo/tree/main/skills/x",
         repo_full_name="owner/repo",
@@ -89,7 +93,8 @@ def test_catalog_output_roundtrip():
         item_id="test:owner/repo:x",
         item_type=AgentExtensionType.SKILL,
         name="x",
-        description="x",
+        description=None,
+        repo_description="A repo",
         author="owner",
         source_url="https://github.com/owner/repo",
         repo_full_name="owner/repo",

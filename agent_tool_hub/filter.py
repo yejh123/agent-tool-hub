@@ -30,7 +30,7 @@ def filter_items(items: list[AgentExtensionItem]) -> list[AgentExtensionItem]:
     """
     kept: list[AgentExtensionItem] = []
     for item in items:
-        haystack = f"{item.name} {item.description} {item.repo_full_name}"
+        haystack = f"{item.name} {item.description or ''} {item.repo_full_name}"
         if _blocklisted_text(haystack):
             logger.debug(f"filter_items: blocklisted {item.item_id}")
             continue

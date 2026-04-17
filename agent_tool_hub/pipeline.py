@@ -9,15 +9,12 @@ import httpx
 from tqdm import tqdm
 
 from agent_tool_hub.checkpoint import PipelineCheckpoint
-from agent_tool_hub.config import (
-    BATCH_SIZE,
-    DEFAULT_CACHE_DIR,
-    DEFAULT_CACHE_TTL_HOURS,
-    DEFAULT_OUTPUT_DIR,
-    DEFAULT_SEEDS_PATH,
-)
+from agent_tool_hub.config import BATCH_SIZE, PipelineConfig
 from agent_tool_hub.content import ContentFetcher, SharedCache
-from agent_tool_hub.content.enrich import enrich_item_descriptions
+from agent_tool_hub.content.enrich import (
+    enrich_item_descriptions,
+    extract_readme_description,
+)
 from agent_tool_hub.dedup import deduplicate
 from agent_tool_hub.filter import filter_items
 from agent_tool_hub.github_client import GitHubClient, resolve_token
@@ -27,19 +24,20 @@ from agent_tool_hub.models import (
     AgentExtensionItem,
     AgentExtensionType,
     CatalogOutput,
+    RepoMetadata,
 )
 from agent_tool_hub.score import score_items
 from agent_tool_hub.seeds import Seeds, load_seeds
 from agent_tool_hub.utils import get_logger
+from agent_tool_hub.validate import validate_items
 
 logger = get_logger(__name__)
 
+_README_FILENAMES = ("README.md", "readme.md", "Readme.md")
+
 
 async def _fetch_marketplaces(
-    *,
-    shared: SharedCache,
-    gh: GitHubClient,
-    client: httpx.AsyncClient,
+    shared: SharedCache, gh: GitHubClient, client: httpx.AsyncClient
 ) -> dict[str, dict[str, str]]:
     """For each repo that contains a ``marketplace.json``, fetch its raw body.
 
@@ -59,7 +57,7 @@ async def _fetch_marketplaces(
         repo = shared.repos.get(full_name)
         ref = repo.default_branch if repo else "main"
         content = await gh.fetch_raw_file(
-            full_name=full_name, path=mkt_path, ref=ref, client=client,
+            full_name=full_name, path=mkt_path, ref=ref, client=client
         )
         return full_name, mkt_path, content
 
@@ -74,7 +72,6 @@ async def _fetch_marketplaces(
 
 
 async def enrich_repo_metadata(
-    *,
     items: list[AgentExtensionItem],
     gh: GitHubClient,
     client: httpx.AsyncClient,
@@ -85,6 +82,7 @@ async def enrich_repo_metadata(
     Dedupes by repo / owner so only one API call per distinct value.
     Uses partial checkpoints so interrupted runs can resume.
     """
+    # Deduplicate by repo/owner before fetching to minimise API calls
     repos = sorted({item.repo_full_name for item in items})
     owners = sorted({item.author for item in items})
 
@@ -128,8 +126,74 @@ async def enrich_repo_metadata(
     return items
 
 
+async def enrich_readme_descriptions(
+    items: list[AgentExtensionItem],
+    repos: dict[str, RepoMetadata],
+    gh: GitHubClient,
+    client: httpx.AsyncClient,
+    checkpoint: PipelineCheckpoint,
+) -> list[AgentExtensionItem]:
+    """Fetch the README under each item's source path and extract the first line.
+
+    For items with ``path_in_repo``, fetches ``{path_in_repo}/README.md``.
+    For repo-level items (no path), fetches the repo root README.
+    Dedupes by ``(repo_full_name, path_in_repo)`` so each README is
+    fetched at most once.  Uses partial checkpoints for resumption.
+    """
+    readme_cache: dict[str, str | None] = checkpoint.load_partial("readme_desc")
+
+    # Build unique (repo, path) pairs as cache keys
+    seen_keys: dict[str, tuple[str, str | None]] = {}
+    for item in items:
+        cache_key = f"{item.repo_full_name}:{item.path_in_repo or ''}"
+        if cache_key not in seen_keys:
+            seen_keys[cache_key] = (item.repo_full_name, item.path_in_repo)
+
+    pending = [
+        (key, slug, path) for key, (slug, path) in seen_keys.items() if key not in readme_cache
+    ]
+
+    if pending:
+        logger.info(f"enrich: fetching {len(pending)} path-level READMEs")
+
+        async def _fetch_one(cache_key: str, slug: str, path: str | None) -> tuple[str, str | None]:
+            repo = repos.get(slug)
+            ref = repo.default_branch if repo else "main"
+            if path:
+                for fname in _README_FILENAMES:
+                    text = await gh.fetch_raw_file(
+                        full_name=slug, path=f"{path}/{fname}", ref=ref, client=client
+                    )
+                    if text is not None:
+                        return cache_key, extract_readme_description(readme_text=text)
+                return cache_key, None
+            # Repo-level: use the GitHub readme endpoint
+            text = await gh.fetch_readme(full_name=slug, client=client)
+            if text is None:
+                return cache_key, None
+            return cache_key, extract_readme_description(readme_text=text)
+
+        for batch_start in range(0, len(pending), BATCH_SIZE):
+            batch = pending[batch_start : batch_start + BATCH_SIZE]
+            coros = [_fetch_one(k, s, p) for k, s, p in batch]
+            for coro in asyncio.as_completed(coros):
+                cache_key, desc = await coro
+                readme_cache[cache_key] = desc
+            checkpoint.save_partial(phase="readme_desc", partial_data=readme_cache)
+
+    updated = 0
+    for item in items:
+        cache_key = f"{item.repo_full_name}:{item.path_in_repo or ''}"
+        desc = readme_cache.get(cache_key)
+        if desc:
+            item.readme_description = desc
+            updated += 1
+    logger.info(f"enrich: readme_description set on {updated}/{len(items)} items")
+    return items
+
+
 def _write_catalog(
-    *, item_type: AgentExtensionType, items: list[AgentExtensionItem], output_dir: Path,
+    item_type: AgentExtensionType, items: list[AgentExtensionItem], output_dir: Path
 ) -> Path:
     """Write a typed catalog JSON file atomically."""
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -151,35 +215,27 @@ def _write_catalog(
 
 
 async def build_types(
-    *,
-    types: list[AgentExtensionType],
-    seeds_path: Path = DEFAULT_SEEDS_PATH,
-    output_dir: Path = DEFAULT_OUTPUT_DIR,
-    cache_dir: Path = DEFAULT_CACHE_DIR,
-    ttl_hours: int = DEFAULT_CACHE_TTL_HOURS,
-    no_cache: bool = False,
-    enrich_descriptions: bool = False,
+    types: list[AgentExtensionType], config: PipelineConfig | None = None
 ) -> dict[AgentExtensionType, list[AgentExtensionItem]]:
     """Build catalogs for every requested type.
 
     Runs the shared fetch layer once, identifies all items across all
     repos with all 6 identifiers, then fans out to per-type postprocessing.
     """
-    seeds: Seeds = load_seeds(path=seeds_path)
+    if config is None:
+        config = PipelineConfig()
+
+    seeds: Seeds = load_seeds(path=config.seeds_path)
 
     token = resolve_token()
     gh = GitHubClient(token=token)
 
     async with httpx.AsyncClient() as client:
-        fetcher = ContentFetcher(
-            gh=gh,
-            client=client,
-            cache_dir=cache_dir,
-            ttl_hours=ttl_hours,
-            no_cache=no_cache,
-        )
+        # Phase 1: Shared fetch (runs once for all types)
+        fetcher = ContentFetcher(gh=gh, client=client, config=config)
         shared = await fetcher.fetch_all(seeds=seeds, types=types)
 
+        # Phase 2: Marketplace files (plugin-specific extra fetch)
         need_marketplace = AgentExtensionType.PLUGIN in types
         marketplace_cache: dict[str, dict[str, str]] = (
             await _fetch_marketplaces(shared=shared, gh=gh, client=client)
@@ -187,36 +243,28 @@ async def build_types(
             else {}
         )
 
+        # Phase 3: Identification (all 6 identifiers on every repo)
         all_items = identify_all(
-            shared=shared,
-            seeds=seeds,
-            types=types,
-            marketplace_cache=marketplace_cache,
+            shared=shared, seeds=seeds, types=types, marketplace_cache=marketplace_cache
         )
         validate_seed_coverage(seeds=seeds, items=all_items, types=types)
 
+        # Phase 4: Per-type postprocessing (filter → dedup → enrich → score → write)
         catalogs: dict[AgentExtensionType, list[AgentExtensionItem]] = {}
         for item_type in types:
             type_checkpoint = PipelineCheckpoint(
-                cache_dir=cache_dir / item_type.value, ttl_hours=ttl_hours,
+                cache_dir=config.cache_dir / item_type.value, ttl_hours=config.ttl_hours
             )
             type_checkpoint.cleanup_stale_tmp_files()
 
             type_items = [i for i in all_items if i.item_type == item_type]
-            type_checkpoint.save(
-                phase="01_identified", data=[i.model_dump() for i in type_items],
-            )
+            type_checkpoint.save(phase="01_identified", data=[i.model_dump() for i in type_items])
             logger.info(f"[{item_type.value}] identified {len(type_items)} raw items")
 
             type_items = filter_items(type_items)
             type_items = deduplicate(type_items)
 
-            if enrich_descriptions and item_type in {
-                AgentExtensionType.SKILL,
-                AgentExtensionType.SUBAGENT,
-                AgentExtensionType.COMMAND,
-                AgentExtensionType.PLUGIN,
-            }:
+            if config.enrich_descriptions:
                 type_items = await enrich_item_descriptions(
                     items=type_items,
                     repos=shared.repos,
@@ -226,16 +274,23 @@ async def build_types(
                 )
 
             type_items = await enrich_repo_metadata(
-                items=type_items, gh=gh, client=client, checkpoint=type_checkpoint,
+                items=type_items, gh=gh, client=client, checkpoint=type_checkpoint
             )
+            type_items = await enrich_readme_descriptions(
+                items=type_items,
+                repos=shared.repos,
+                gh=gh,
+                client=client,
+                checkpoint=type_checkpoint,
+            )
+
+            type_items = validate_items(items=type_items)
 
             type_items = score_items(type_items)
             type_items.sort(key=lambda i: i.quality_score, reverse=True)
-            type_checkpoint.save(
-                phase="05_scored", data=[i.model_dump() for i in type_items],
-            )
+            type_checkpoint.save(phase="05_scored", data=[i.model_dump() for i in type_items])
 
-            _write_catalog(item_type=item_type, items=type_items, output_dir=output_dir)
+            _write_catalog(item_type=item_type, items=type_items, output_dir=config.output_dir)
             catalogs[item_type] = type_items
 
     return catalogs

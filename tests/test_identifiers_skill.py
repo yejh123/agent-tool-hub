@@ -2,23 +2,34 @@ from agent_tool_hub.identifiers.skill import identify
 from agent_tool_hub.models import RepoMetadata
 
 
-def _repo(**overrides):
-    defaults = dict(
-        full_name="anthropics/skills",
-        name="skills",
-        owner="anthropics",
-        description="Anthropic skills",
-        stars=100,
-        forks=10,
-        license="MIT",
-        language=None,
-        topics=[],
-        updated_at=None,
-        created_at=None,
-        html_url="https://github.com/anthropics/skills",
+def _repo(
+    full_name: str = "anthropics/skills",
+    name: str = "skills",
+    owner: str = "anthropics",
+    description: str = "Anthropic skills",
+    stars: int = 100,
+    forks: int = 10,
+    license: str = "MIT",
+    language: str | None = None,
+    topics: list[str] | None = None,
+    updated_at: str | None = None,
+    created_at: str | None = None,
+    html_url: str = "https://github.com/anthropics/skills",
+) -> RepoMetadata:
+    return RepoMetadata(
+        full_name=full_name,
+        name=name,
+        owner=owner,
+        description=description,
+        stars=stars,
+        forks=forks,
+        license=license,
+        language=language,
+        topics=topics if topics is not None else [],
+        updated_at=updated_at,
+        created_at=created_at,
+        html_url=html_url,
     )
-    defaults.update(overrides)
-    return RepoMetadata(**defaults)
 
 
 def _tree(paths):

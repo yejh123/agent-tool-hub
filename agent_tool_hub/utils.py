@@ -13,7 +13,7 @@ def get_logger(name: str) -> logging.Logger:
     return logging.getLogger(name)
 
 
-def setup_logging(*, verbose: bool = False) -> None:
+def setup_logging(verbose: bool = False) -> None:
     """Configure root logger with console and file handlers."""
     log_level = logging.DEBUG if verbose else logging.INFO
 

@@ -47,8 +47,8 @@ def _recency(item: AgentExtensionItem) -> float:
 
 def _relevance(item: AgentExtensionItem) -> float:
     """Item type bonus + description quality + topic richness."""
-    type_bonus = TYPE_RELEVANCE_BONUS.get(item.item_type.value, 0.5)
-    desc_quality = min(len(item.description) / DESC_QUALITY_MAX_CHARS, 1.0)
+    type_bonus = TYPE_RELEVANCE_BONUS.get(item.item_type, 0.5)
+    desc_quality = min(len(item.description or "") / DESC_QUALITY_MAX_CHARS, 1.0)
     topic_richness = min(len(item.topics) / TOPIC_RICHNESS_MAX_COUNT, 1.0)
     return (
         RELEVANCE_TYPE_WEIGHT * type_bonus

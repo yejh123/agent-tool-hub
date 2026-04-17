@@ -9,9 +9,7 @@ from agent_tool_hub.models import RepoMetadata
 _HOOK_RE = re.compile(HOOK_MANIFEST_RE, re.IGNORECASE)
 
 
-def _scan_tree(
-    tree: list[dict], subpath: str | None,
-) -> list[IdentifiedItem]:
+def _scan_tree(tree: list[dict], subpath: str | None) -> list[IdentifiedItem]:
     """Find hooks/hooks.json files in the tree and emit per-directory items."""
     found: list[IdentifiedItem] = []
     seen_dirs: set[str] = set()
@@ -48,9 +46,7 @@ def _keyword_fallback(repo: RepoMetadata) -> list[IdentifiedItem]:
     return [IdentifiedItem(path_in_repo=None, name=name, description=desc)]
 
 
-def identify(
-    tree: list[dict], repo: RepoMetadata, subpath: str | None,
-) -> list[IdentifiedItem]:
+def identify(tree: list[dict], repo: RepoMetadata, subpath: str | None) -> list[IdentifiedItem]:
     """Detect hooks via tree scanning with keyword fallback.
 
     1. Scan tree for hooks/hooks.json paths → per-directory items

@@ -2,6 +2,10 @@
 
 from pathlib import Path
 
+from pydantic import BaseModel, Field
+
+from agent_tool_hub.models import AgentExtensionType
+
 # Scoring weights (per dimension, must sum to 1.0)
 SCORING_WEIGHTS: dict[str, float] = {
     "popularity": 0.25,
@@ -12,13 +16,13 @@ SCORING_WEIGHTS: dict[str, float] = {
 }
 
 # Per-type relevance bonus for scorer
-TYPE_RELEVANCE_BONUS: dict[str, float] = {
-    "skill": 0.9,
-    "subagent": 0.85,
-    "command": 0.75,
-    "plugin": 0.8,
-    "hook": 0.7,
-    "mcp_server": 0.8,
+TYPE_RELEVANCE_BONUS: dict[AgentExtensionType, float] = {
+    AgentExtensionType.SKILL: 0.9,
+    AgentExtensionType.SUBAGENT: 0.85,
+    AgentExtensionType.COMMAND: 0.75,
+    AgentExtensionType.PLUGIN: 0.8,
+    AgentExtensionType.HOOK: 0.7,
+    AgentExtensionType.MCP_SERVER: 0.8,
 }
 
 # Scorer saturation points
@@ -44,13 +48,15 @@ MAX_FRONTMATTER_NAME_LENGTH = 120
 
 # Relevance filter
 MIN_STARS = 3
-BLOCKLISTED_KEYWORDS: frozenset[str] = frozenset({
-    "china-dictatorship",
-    "dictatorship",
-    "dictatroship",
-    "dictattorshrip",
-    "propaganda",
-})
+BLOCKLISTED_KEYWORDS: frozenset[str] = frozenset(
+    {
+        "china-dictatorship",
+        "dictatorship",
+        "dictatroship",
+        "dictattorshrip",
+        "propaganda",
+    }
+)
 
 # Concurrency / batching
 MAX_CONCURRENT_REQUESTS = 25
@@ -80,6 +86,26 @@ DEFAULT_CACHE_DIR = Path(".cache")
 DEFAULT_SHARED_CACHE_SUBDIR = "_shared"
 DEFAULT_CACHE_TTL_HOURS = 24
 
+
+class PipelineConfig(BaseModel):
+    """Runtime configuration for a pipeline run."""
+
+    seeds_path: Path = Field(default=DEFAULT_SEEDS_PATH, description="Path to awesome-seeds.yaml")
+    output_dir: Path = Field(
+        default=DEFAULT_OUTPUT_DIR, description="Directory for agent-<type>.json files"
+    )
+    cache_dir: Path = Field(
+        default=DEFAULT_CACHE_DIR, description="Directory for intermediate checkpoints"
+    )
+    ttl_hours: int = Field(default=DEFAULT_CACHE_TTL_HOURS, description="Cache TTL in hours")
+    no_cache: bool = Field(
+        default=False, description="Ignore cached artifacts and refetch from GitHub"
+    )
+    enrich_descriptions: bool = Field(
+        default=True, description="Fetch per-item metadata to enrich descriptions"
+    )
+
+
 # Dead-link quarantine: retry after N days
 DEAD_LINK_TTL_DAYS = 14
 
@@ -92,29 +118,75 @@ MARKETPLACE_PATH_RE = r"^(?:(.+)/)?\.claude-plugin/marketplace\.json$"
 HOOK_MANIFEST_RE = r"^(?:.+/)?hooks?/hooks\.json$"
 
 # Filenames that must never count as subagents/commands
-IDENTIFIER_EXCLUDED_NAMES: frozenset[str] = frozenset({
-    "readme",
-    "agents",
-    "contributing",
-    "license",
-    "changelog",
-    "code_of_conduct",
-})
+IDENTIFIER_EXCLUDED_NAMES: frozenset[str] = frozenset(
+    {
+        "readme",
+        "agents",
+        "contributing",
+        "license",
+        "changelog",
+        "code_of_conduct",
+    }
+)
 
 # Path fragments that flag a plugin/item as a test fixture, not a real artefact.
 # Matched case-insensitively against ``path_in_repo``. Anchored with leading/
 # trailing ``/`` so ``tests/`` only matches a directory component, not
 # ``contests/`` or ``tests.py``.
-EXCLUDED_PATH_FRAGMENTS: frozenset[str] = frozenset({
-    "tests/fixtures/",
-    "test/fixtures/",
-    "tests/invalid/",
-    "test/invalid/",
-    "__tests__/",
-})
+EXCLUDED_PATH_FRAGMENTS: frozenset[str] = frozenset(
+    {
+        "tests/fixtures/",
+        "test/fixtures/",
+        "tests/invalid/",
+        "test/invalid/",
+        "__tests__/",
+    }
+)
 
 # Hook detection keywords (name/description/topics)
 HOOK_KEYWORDS: tuple[str, ...] = ("hook", "hooks")
+
+# MCP server identifier
+MCP_SERVER_MANIFEST_RE = (
+    r"^(?:(?P<prefix>.+)/)?(?P<server_dir>[^/]+)"
+    r"/(?:package\.json|pyproject\.toml)$"
+)
+MCP_REJECT_NAME_SUFFIXES: tuple[str, ...] = ("-sdk",)
+MCP_REJECT_NAME_PREFIXES: tuple[str, ...] = ("awesome-",)
+MCP_REJECT_NAME_SEGMENTS: tuple[str, ...] = (
+    "-client",
+    "-cli",
+    "-proxy",
+    "-router",
+    "-inspector",
+    "-gateway",
+    "-bridge",
+    "-wrapper",
+    "-adapter",
+)
+MCP_SERVER_KEYWORDS: tuple[str, ...] = (
+    "mcp-server",
+    "mcp_server",
+    "mcp server",
+    "mcp servers",
+    "model context protocol server",
+)
+MCP_SIGNAL_KEYWORDS: tuple[str, ...] = (
+    "mcp",
+    "model context protocol",
+    "model-context-protocol",
+    "modelcontextprotocol",
+)
+MCP_SKIP_TREE_PREFIXES: tuple[str, ...] = (
+    "examples/",
+    "samples/",
+    "docs/",
+    "test/",
+    "tests/",
+    "__tests__/",
+    ".github/",
+)
+MCP_MONOREPO_MAX_DEPTH = 3
 
 # Plugin detection keywords (for repo-level fallback path C)
 PLUGIN_KEYWORDS: tuple[str, ...] = ("plugin", "plugins")

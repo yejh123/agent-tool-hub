@@ -1,6 +1,13 @@
 """Per-type rule-based identifiers for the agent-tool-hub pipeline."""
 
-from agent_tool_hub.identifiers import command, hook, mcp_server, plugin, skill, subagent
+from agent_tool_hub.identifiers import (
+    command,
+    hook,
+    mcp_server,
+    plugin,
+    skill,
+    subagent,
+)
 from agent_tool_hub.identifiers.base import IdentifiedItem, Identifier
 from agent_tool_hub.models import AgentExtensionType
 

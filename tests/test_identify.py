@@ -13,24 +13,36 @@ from agent_tool_hub.models import AgentExtensionItem, AgentExtensionType, RepoMe
 from agent_tool_hub.seeds import Seeds
 
 
-def _repo(**overrides) -> RepoMetadata:
-    defaults = dict(
-        full_name="owner/repo",
-        name="repo",
-        owner="owner",
-        description="A test repo",
-        stars=50,
-        forks=5,
-        license="MIT",
-        language="Python",
-        topics=["claude-code"],
-        updated_at="2026-01-01T00:00:00Z",
-        created_at="2025-01-01T00:00:00Z",
-        html_url="https://github.com/owner/repo",
-        default_branch="main",
+def _repo(
+    full_name: str = "owner/repo",
+    name: str = "repo",
+    owner: str = "owner",
+    description: str = "A test repo",
+    stars: int = 50,
+    forks: int = 5,
+    license: str = "MIT",
+    language: str = "Python",
+    topics: list[str] | None = None,
+    updated_at: str = "2026-01-01T00:00:00Z",
+    created_at: str = "2025-01-01T00:00:00Z",
+    html_url: str = "https://github.com/owner/repo",
+    default_branch: str = "main",
+) -> RepoMetadata:
+    return RepoMetadata(
+        full_name=full_name,
+        name=name,
+        owner=owner,
+        description=description,
+        stars=stars,
+        forks=forks,
+        license=license,
+        language=language,
+        topics=topics if topics is not None else ["claude-code"],
+        updated_at=updated_at,
+        created_at=created_at,
+        html_url=html_url,
+        default_branch=default_branch,
     )
-    defaults.update(overrides)
-    return RepoMetadata(**defaults)
 
 
 def _tree(paths: list[str]) -> list[dict]:
@@ -98,7 +110,8 @@ def test_identify_repo_runs_all_identifiers():
     assert AgentExtensionType.SKILL in types_found
     assert AgentExtensionType.SUBAGENT in types_found
     assert AgentExtensionType.HOOK in types_found  # keyword match on name
-    assert AgentExtensionType.MCP_SERVER in types_found  # always emits one
+    # MCP_SERVER not emitted — repo has no MCP signal (rejection gate)
+    assert AgentExtensionType.MCP_SERVER not in types_found
 
 
 def test_identify_repo_isolates_per_repo_failures(caplog):
@@ -204,7 +217,8 @@ def test_validate_seed_coverage_no_warning_when_items_found(caplog):
         item_id="tree:owner/repo:skills/s1",
         item_type=AgentExtensionType.SKILL,
         name="s1",
-        description="A skill",
+        description=None,
+        repo_description="A test repo",
         author="owner",
         source_url="https://github.com/owner/repo/tree/main/skills/s1",
         repo_full_name="owner/repo",

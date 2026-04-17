@@ -15,7 +15,6 @@ _TREES_PHASE = "repo_trees"
 
 
 async def fetch_repo_trees(
-    *,
     slugs: list[str],
     gh: GitHubClient,
     client: httpx.AsyncClient,

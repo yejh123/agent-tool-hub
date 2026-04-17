@@ -1,0 +1,21 @@
+# Minimal seeds for small-scale pipeline verification.
+# 1-2 repos per type — fast, low API usage.
+
+skill:
+  - anthropics/skills
+  - obra/superpowers-skills
+
+subagent:
+  - 0xfurai/claude-code-subagents
+
+command:
+  - qdhenry/Claude-Command-Suite
+
+hook:
+  - disler/claude-code-hooks-mastery
+
+plugin:
+  - obra/superpowers-marketplace
+
+mcp_server:
+  - modelcontextprotocol/servers

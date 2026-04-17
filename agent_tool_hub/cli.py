@@ -21,19 +21,13 @@ from agent_tool_hub.config import (
     DEFAULT_OUTPUT_DIR,
     DEFAULT_SEEDS_PATH,
     QUALITY_TIERS,
+    PipelineConfig,
 )
 from agent_tool_hub.models import AgentExtensionItem, AgentExtensionType
 from agent_tool_hub.pipeline import build_types
 from agent_tool_hub.utils import setup_logging
 
-BUILDABLE_TYPES: list[AgentExtensionType] = [
-    AgentExtensionType.SKILL,
-    AgentExtensionType.SUBAGENT,
-    AgentExtensionType.COMMAND,
-    AgentExtensionType.PLUGIN,
-    AgentExtensionType.HOOK,
-    AgentExtensionType.MCP_SERVER,
-]
+BUILDABLE_TYPES: list[AgentExtensionType] = list(AgentExtensionType)
 
 TYPE_CHOICES = [t.value for t in BUILDABLE_TYPES]
 
@@ -76,34 +70,83 @@ def _shared_options(command: click.Command) -> click.Command:
             help="Ignore cached shared artifacts and refetch from GitHub.",
         ),
         click.option(
-            "--enrich-descriptions",
-            is_flag=True,
-            default=False,
-            help=(
-                "Fetch per-item markdown frontmatter to get per-skill/agent "
-                "names and descriptions. Adds one API call per item "
-                "(skill/subagent/command/plugin only)."
-            ),
-        ),
-        click.option("-v", "--verbose", is_flag=True, default=False, help="Enable debug logging."),
-        click.option(
             "--stats",
             is_flag=True,
             default=False,
             help="Print a quality-tier histogram after each type finishes.",
         ),
+        click.option("-v", "--verbose", is_flag=True, default=False, help="Enable debug logging."),
     ]
     for option in reversed(options):
         command = option(command)
     return command
 
 
-def _print_stats(item_type: AgentExtensionType, items: list[AgentExtensionItem]) -> None:
-    """Print a simple histogram of quality-tier counts."""
-    click.echo(f"\n[{item_type.value}] quality breakdown ({len(items)} items):")
+def _pct(numerator: int, denominator: int) -> str:
+    """Format a percentage string like '85.2%'."""
+    if denominator == 0:
+        return "  n/a"
+    return f"{numerator / denominator * 100:5.1f}%"
+
+
+def _stat_line(label: str, count: int, total: int) -> str:
+    """Format a single stat line: label, count/total, percentage."""
+    return f"    {label:<30} {count:>5} / {total}  {_pct(count, total)}"
+
+
+def _print_stats(
+    item_type: AgentExtensionType,
+    items: list[AgentExtensionItem],
+) -> None:
+    """Print a comprehensive summary report for one catalog type."""
+    click.echo(f"\n{'=' * 60}")
+    click.echo(f"  [{item_type.value}]  {len(items)} items")
+    click.echo(f"{'=' * 60}")
     if not items:
         click.echo("  (no items)")
         return
+    total = len(items)
+
+    # -- Description coverage --
+    has_desc = sum(1 for i in items if i.description)
+    has_readme = sum(1 for i in items if i.readme_description)
+    has_fm = sum(1 for i in items if i.frontmatter)
+    has_any = sum(
+        1 for i in items if i.description or i.readme_description
+    )
+    click.echo("\n  Description Coverage")
+    click.echo(_stat_line("per-item (metadata)", has_desc, total))
+    click.echo(_stat_line("readme_description", has_readme, total))
+    click.echo(_stat_line("frontmatter populated", has_fm, total))
+    click.echo(_stat_line("any description", has_any, total))
+
+    # -- Validation --
+    valid = sum(1 for i in items if i.is_valid)
+    click.echo("\n  Validation")
+    click.echo(_stat_line("valid", valid, total))
+    if valid < total:
+        error_counts: dict[str, int] = {}
+        for i in items:
+            if not i.is_valid:
+                for err in i.extra.get("errors", []):
+                    error_counts[err] = error_counts.get(err, 0) + 1
+        for reason, count in sorted(
+            error_counts.items(), key=lambda x: -x[1]
+        ):
+            click.echo(f"      {reason:<38} {count:>3}")
+
+    # -- Repo diversity --
+    repos = len({i.repo_full_name for i in items})
+    authors = len({i.author for i in items})
+    click.echo("\n  Sources")
+    click.echo(f"    unique repos                   {repos:>5}")
+    click.echo(f"    unique authors                 {authors:>5}")
+
+    # -- Quality tiers --
+    scores = [i.quality_score for i in items]
+    lo, hi = min(scores), max(scores)
+    avg = sum(scores) / total
+    click.echo(f"\n  Quality  (min={lo:.1f}  mean={avg:.1f}  max={hi:.1f})")
     tier_counts = {label: 0 for label, _ in QUALITY_TIERS}
     for item in items:
         for label, cutoff in QUALITY_TIERS:
@@ -111,7 +154,9 @@ def _print_stats(item_type: AgentExtensionType, items: list[AgentExtensionItem])
                 tier_counts[label] += 1
                 break
     for label, _ in QUALITY_TIERS:
-        click.echo(f"  {label:<22} {tier_counts[label]:>5}")
+        n = tier_counts[label]
+        bar = "#" * (n * 30 // total) if total > 0 else ""
+        click.echo(f"    {label:<22} {n:>5}  {bar}")
 
 
 @click.group()
@@ -129,24 +174,20 @@ def build_cmd(
     cache_dir: Path,
     cache_ttl: int,
     no_cache: bool,
-    enrich_descriptions: bool,
     verbose: bool,
     stats: bool,
 ) -> None:
     """Build a single <type> catalog."""
     setup_logging(verbose=verbose)
     selected = AgentExtensionType(item_type)
-    results = asyncio.run(
-        build_types(
-            types=[selected],
-            seeds_path=seeds,
-            output_dir=output_dir,
-            cache_dir=cache_dir,
-            ttl_hours=cache_ttl,
-            no_cache=no_cache,
-            enrich_descriptions=enrich_descriptions,
-        )
+    config = PipelineConfig(
+        seeds_path=seeds,
+        output_dir=output_dir,
+        cache_dir=cache_dir,
+        ttl_hours=cache_ttl,
+        no_cache=no_cache,
     )
+    results = asyncio.run(build_types(types=[selected], config=config))
     if stats:
         _print_stats(selected, results.get(selected, []))
 
@@ -159,23 +200,19 @@ def build_all_cmd(
     cache_dir: Path,
     cache_ttl: int,
     no_cache: bool,
-    enrich_descriptions: bool,
     verbose: bool,
     stats: bool,
 ) -> None:
     """Build catalogs for all six types in one shared-fetch run."""
     setup_logging(verbose=verbose)
-    results = asyncio.run(
-        build_types(
-            types=BUILDABLE_TYPES,
-            seeds_path=seeds,
-            output_dir=output_dir,
-            cache_dir=cache_dir,
-            ttl_hours=cache_ttl,
-            no_cache=no_cache,
-            enrich_descriptions=enrich_descriptions,
-        )
+    config = PipelineConfig(
+        seeds_path=seeds,
+        output_dir=output_dir,
+        cache_dir=cache_dir,
+        ttl_hours=cache_ttl,
+        no_cache=no_cache,
     )
+    results = asyncio.run(build_types(types=BUILDABLE_TYPES, config=config))
     if stats:
         for t in BUILDABLE_TYPES:
             _print_stats(t, results.get(t, []))

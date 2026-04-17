@@ -5,23 +5,34 @@ from agent_tool_hub.identifiers.hook import identify
 from agent_tool_hub.models import RepoMetadata
 
 
-def _repo(**overrides):
-    defaults = dict(
-        full_name="owner/repo",
-        name="repo",
-        owner="owner",
-        description="",
-        stars=10,
-        forks=1,
-        license=None,
-        language=None,
-        topics=[],
-        updated_at=None,
-        created_at=None,
-        html_url="https://github.com/owner/repo",
+def _repo(
+    full_name: str = "owner/repo",
+    name: str = "repo",
+    owner: str = "owner",
+    description: str = "",
+    stars: int = 10,
+    forks: int = 1,
+    license: str | None = None,
+    language: str | None = None,
+    topics: list[str] | None = None,
+    updated_at: str | None = None,
+    created_at: str | None = None,
+    html_url: str = "https://github.com/owner/repo",
+) -> RepoMetadata:
+    return RepoMetadata(
+        full_name=full_name,
+        name=name,
+        owner=owner,
+        description=description,
+        stars=stars,
+        forks=forks,
+        license=license,
+        language=language,
+        topics=topics if topics is not None else [],
+        updated_at=updated_at,
+        created_at=created_at,
+        html_url=html_url,
     )
-    defaults.update(overrides)
-    return RepoMetadata(**defaults)
 
 
 def test_matches_on_name():

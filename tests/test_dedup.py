@@ -7,7 +7,7 @@ def _make_item(
     repo: str = "owner/repo",
     item_type: AgentExtensionType = AgentExtensionType.SKILL,
     stars: int = 0,
-    description: str = "desc",
+    description: str | None = "desc",
     topics: list[str] | None = None,
 ) -> AgentExtensionItem:
     return AgentExtensionItem(
@@ -15,6 +15,7 @@ def _make_item(
         item_type=item_type,
         name=name,
         description=description,
+        repo_description="A test repo",
         author=repo.split("/")[0],
         source_url=f"https://github.com/{repo}",
         repo_full_name=repo,

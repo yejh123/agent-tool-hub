@@ -1,12 +1,11 @@
 """Shared fetch layer: awesome → links → metadata → trees."""
 
 from dataclasses import dataclass, field
-from pathlib import Path
 
 import httpx
 
 from agent_tool_hub.checkpoint import PipelineCheckpoint
-from agent_tool_hub.config import DEFAULT_CACHE_TTL_HOURS, DEFAULT_SHARED_CACHE_SUBDIR
+from agent_tool_hub.config import DEFAULT_SHARED_CACHE_SUBDIR, PipelineConfig
 from agent_tool_hub.content.fetch_readmes import (
     AwesomeLink,
     extract_links_from_readmes,
@@ -34,7 +33,6 @@ class SharedCache:
     trees: dict[str, list[dict]] = field(default_factory=dict)
 
 
-
 class ContentFetcher:
     """Coordinates the shared fetch layer.
 
@@ -44,27 +42,16 @@ class ContentFetcher:
     different type subsets) piggy-back on prior progress.
     """
 
-    def __init__(
-        self,
-        *,
-        gh: GitHubClient,
-        client: httpx.AsyncClient,
-        cache_dir: Path,
-        ttl_hours: int = DEFAULT_CACHE_TTL_HOURS,
-        no_cache: bool = False,
-    ):
+    def __init__(self, gh: GitHubClient, client: httpx.AsyncClient, config: PipelineConfig):
         self.gh = gh
         self.client = client
         self.checkpoint = PipelineCheckpoint(
-            cache_dir=cache_dir / DEFAULT_SHARED_CACHE_SUBDIR,
-            ttl_hours=ttl_hours,
+            cache_dir=config.cache_dir / DEFAULT_SHARED_CACHE_SUBDIR, ttl_hours=config.ttl_hours
         )
         self.checkpoint.cleanup_stale_tmp_files()
-        self.no_cache = no_cache
+        self.no_cache = config.no_cache
 
-    async def fetch_all(
-        self, *, seeds: Seeds, types: list[AgentExtensionType]
-    ) -> SharedCache:
+    async def fetch_all(self, seeds: Seeds, types: list[AgentExtensionType]) -> SharedCache:
         """Run every shared stage and return a populated SharedCache."""
         awesome_slugs = union_awesome_repos(seeds=seeds, types=types)
         logger.info(f"Shared layer: {len(awesome_slugs)} awesome repos across {len(types)} types")

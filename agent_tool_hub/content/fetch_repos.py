@@ -57,7 +57,6 @@ def _load_dead_links(checkpoint: PipelineCheckpoint) -> dict[str, dict]:
 
 
 async def fetch_repo_metadata(
-    *,
     slugs: list[str],
     gh: GitHubClient,
     client: httpx.AsyncClient,

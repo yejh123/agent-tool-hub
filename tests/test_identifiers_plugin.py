@@ -9,23 +9,34 @@ from agent_tool_hub.identifiers.plugin import (
 from agent_tool_hub.models import RepoMetadata
 
 
-def _repo(**overrides):
-    defaults = dict(
-        full_name="owner/plugin-repo",
-        name="plugin-repo",
-        owner="owner",
-        description="Some plugin",
-        stars=50,
-        forks=5,
-        license="MIT",
-        language=None,
-        topics=[],
-        updated_at=None,
-        created_at=None,
-        html_url="https://github.com/owner/plugin-repo",
+def _repo(
+    full_name: str = "owner/plugin-repo",
+    name: str = "plugin-repo",
+    owner: str = "owner",
+    description: str = "Some plugin",
+    stars: int = 50,
+    forks: int = 5,
+    license: str = "MIT",
+    language: str | None = None,
+    topics: list[str] | None = None,
+    updated_at: str | None = None,
+    created_at: str | None = None,
+    html_url: str = "https://github.com/owner/plugin-repo",
+) -> RepoMetadata:
+    return RepoMetadata(
+        full_name=full_name,
+        name=name,
+        owner=owner,
+        description=description,
+        stars=stars,
+        forks=forks,
+        license=license,
+        language=language,
+        topics=topics if topics is not None else [],
+        updated_at=updated_at,
+        created_at=created_at,
+        html_url=html_url,
     )
-    defaults.update(overrides)
-    return RepoMetadata(**defaults)
 
 
 def _tree(paths):

@@ -36,7 +36,6 @@ class AwesomeLink(TypedDict):
 
 
 async def fetch_awesome_readmes(
-    *,
     slugs: list[str],
     gh: GitHubClient,
     client: httpx.AsyncClient,
@@ -76,9 +75,7 @@ async def fetch_awesome_readmes(
 
     results = cached.copy()
     tasks = [_one(slug) for slug in pending]
-    for coro in tqdm(
-        asyncio.as_completed(tasks), total=len(tasks), desc="awesome READMEs"
-    ):
+    for coro in tqdm(asyncio.as_completed(tasks), total=len(tasks), desc="awesome READMEs"):
         slug, text = await coro
         results[slug] = text
         checkpoint.save_partial(phase=_READMES_PHASE, partial_data=results)
@@ -120,9 +117,7 @@ def extract_github_links(readme_text: str) -> list[AwesomeLink]:
     return results
 
 
-def extract_links_from_readmes(
-    readmes: dict[str, str | None],
-) -> dict[str, list[AwesomeLink]]:
+def extract_links_from_readmes(readmes: dict[str, str | None]) -> dict[str, list[AwesomeLink]]:
     """Run :func:`extract_github_links` across a whole readme mapping.
 
     Returns ``{awesome_slug: [AwesomeLink, ...]}``. Slugs with empty or
@@ -138,7 +133,7 @@ def extract_links_from_readmes(
 
 
 def save_links(
-    *, links_by_source: dict[str, list[AwesomeLink]], checkpoint: PipelineCheckpoint
+    links_by_source: dict[str, list[AwesomeLink]], checkpoint: PipelineCheckpoint
 ) -> None:
     """Persist the links-by-source mapping to the shared checkpoint."""
     # TypedDict serialises cleanly as dict — no custom encoder needed.

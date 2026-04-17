@@ -9,9 +9,9 @@ class AgentExtensionType(StrEnum):
     """Structural form of an agent tool."""
 
     SKILL = "skill"
+    PLUGIN = "plugin"
     SUBAGENT = "subagent"
     COMMAND = "command"
-    PLUGIN = "plugin"
     HOOK = "hook"
     MCP_SERVER = "mcp_server"
 
@@ -40,7 +40,14 @@ class AgentExtensionItem(BaseModel):
     item_id: str = Field(description="Unique identifier: {source}:{owner/repo}:{path_or_name}")
     item_type: AgentExtensionType = Field(description="Structural form of the tool")
     name: str = Field(description="Display name of the tool")
-    description: str = Field(description="Short description of what it does")
+    description: str | None = Field(
+        description="Per-item description from metadata enrichment, null if unavailable"
+    )
+    repo_description: str = Field(description="Repository-level description from GitHub")
+    readme_description: str | None = Field(
+        default=None,
+        description="First non-title paragraph from the repo README, null if unavailable",
+    )
     author: str = Field(description="GitHub owner/org login")
     source_url: str = Field(description="Exact GitHub URL (repo or tree path)")
     repo_full_name: str = Field(description="GitHub owner/repo")
@@ -66,6 +73,18 @@ class AgentExtensionItem(BaseModel):
         default_factory=dict, description="Per-dimension score breakdown"
     )
     quality_score: float = Field(default=0.0, description="Weighted composite score 0-100")
+
+    # Metadata and validation
+    frontmatter: dict[str, str] = Field(
+        default_factory=dict,
+        description="All key-value pairs from the item's metadata file (frontmatter/JSON/TOML)",
+    )
+    is_valid: bool = Field(
+        default=True, description="Whether the item passes per-type validation rules"
+    )
+    extra: dict = Field(
+        default_factory=dict, description="Validation error details when is_valid=False"
+    )
 
 
 class CatalogOutput(BaseModel):

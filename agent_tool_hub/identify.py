@@ -11,7 +11,7 @@ from agent_tool_hub.utils import get_logger
 logger = get_logger(__name__)
 
 
-def _source_url(*, repo: RepoMetadata, path: str | None) -> str:
+def _source_url(repo: RepoMetadata, path: str | None) -> str:
     """Build the GitHub URL pointing to a specific path within a repo."""
     if not path:
         return repo.html_url
@@ -19,7 +19,6 @@ def _source_url(*, repo: RepoMetadata, path: str | None) -> str:
 
 
 def _to_agent_item(
-    *,
     item_type: AgentExtensionType,
     identified: IdentifiedItem,
     repo: RepoMetadata,
@@ -32,7 +31,10 @@ def _to_agent_item(
         item_id=build_item_id(source="tree", repo_full_name=repo.full_name, slug=slug),
         item_type=item_type,
         name=identified["name"],
-        description=identified["description"],
+        description=None,
+        repo_description=" ".join(
+            (repo.description or f"{identified['name']} from {repo.full_name}").split()
+        ),
         author=repo.owner,
         source_url=_source_url(repo=repo, path=path),
         repo_full_name=repo.full_name,
@@ -49,7 +51,6 @@ def _to_agent_item(
 
 
 def identify_repo(
-    *,
     repo: RepoMetadata,
     tree: list[dict],
     subpath: str | None,
@@ -75,9 +76,7 @@ def identify_repo(
             else:
                 identified_items = identifier(tree, repo, subpath)
         except Exception as exc:
-            logger.warning(
-                f"identifier[{item_type.value}] failed on {repo.full_name}: {exc}"
-            )
+            logger.warning(f"identifier[{item_type.value}] failed on {repo.full_name}: {exc}")
             continue
         for identified in identified_items:
             items.append(
@@ -92,7 +91,6 @@ def identify_repo(
 
 
 def identify_all(
-    *,
     shared: SharedCache,
     seeds: Seeds,
     types: list[AgentExtensionType],
@@ -105,6 +103,8 @@ def identify_all(
     Each unique (repo_full_name, subpath) combo gets one identify_repo call.
     The identified_from field records the first seed slug that linked to it.
     """
+    # Track (repo_full_name, subpath) pairs to avoid re-scanning a repo+subpath
+    # that was already reached via a different seed or awesome list.
     seen_keys: set[tuple[str, str | None]] = set()
     all_items: list[AgentExtensionItem] = []
 
@@ -151,10 +151,7 @@ def identify_all(
 
 
 def validate_seed_coverage(
-    *,
-    seeds: Seeds,
-    items: list[AgentExtensionItem],
-    types: list[AgentExtensionType],
+    seeds: Seeds, items: list[AgentExtensionItem], types: list[AgentExtensionType]
 ) -> None:
     """Warn if any seed slug yielded 0 items for its declared type.
 

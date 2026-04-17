@@ -33,6 +33,6 @@ def within_subpath(path: str, subpath: str | None) -> bool:
     return path == subpath or path.startswith(prefix)
 
 
-def build_item_id(*, source: str, repo_full_name: str, slug: str) -> str:
+def build_item_id(source: str, repo_full_name: str, slug: str) -> str:
     """Stable identifier string for an AgentExtensionItem."""
     return f"{source}:{repo_full_name}:{slug}"

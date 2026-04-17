@@ -24,7 +24,7 @@ def deduplicate(items: list[AgentExtensionItem]) -> list[AgentExtensionItem]:
     for item in items:
         key = (_normalize_name(item.name), item.item_type, item.repo_full_name)
         existing = seen_within.get(key)
-        if existing is None or len(item.description) > len(existing.description):
+        if existing is None or len(item.description or "") > len(existing.description or ""):
             seen_within[key] = item
 
     within_repo_removed = len(items) - len(seen_within)

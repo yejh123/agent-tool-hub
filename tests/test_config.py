@@ -15,6 +15,7 @@ from agent_tool_hub.config import (
     SUBAGENT_PATH_RE,
     TYPE_RELEVANCE_BONUS,
 )
+from agent_tool_hub.models import AgentExtensionType
 
 
 def test_scoring_weights_sum_to_one():
@@ -22,9 +23,9 @@ def test_scoring_weights_sum_to_one():
 
 
 def test_type_relevance_bonus_has_all_types():
-    for key in ("skill", "subagent", "command", "plugin", "hook", "mcp_server"):
-        assert key in TYPE_RELEVANCE_BONUS
-        assert 0.0 <= TYPE_RELEVANCE_BONUS[key] <= 1.0
+    for member in AgentExtensionType:
+        assert member in TYPE_RELEVANCE_BONUS
+        assert 0.0 <= TYPE_RELEVANCE_BONUS[member] <= 1.0
 
 
 def test_runtime_constants():
