@@ -7,9 +7,14 @@ from agent_tool_hub.config import (
     CONTRIBUTOR_SATURATION,
     DESC_QUALITY_MAX_CHARS,
     FOLLOWER_SATURATION,
+    MAINTENANCE_CONTRIBUTOR_WEIGHT,
+    MAINTENANCE_LICENSE_WEIGHT,
     POPULARITY_FORK_WEIGHT,
     POPULARITY_STAR_WEIGHT,
     RECENCY_DECAY,
+    RELEVANCE_DESC_WEIGHT,
+    RELEVANCE_TOPIC_WEIGHT,
+    RELEVANCE_TYPE_WEIGHT,
     SCORING_WEIGHTS,
     TOPIC_RICHNESS_MAX_COUNT,
     TYPE_RELEVANCE_BONUS,
@@ -45,7 +50,11 @@ def _relevance(item: AgentExtensionItem) -> float:
     type_bonus = TYPE_RELEVANCE_BONUS.get(item.item_type.value, 0.5)
     desc_quality = min(len(item.description) / DESC_QUALITY_MAX_CHARS, 1.0)
     topic_richness = min(len(item.topics) / TOPIC_RICHNESS_MAX_COUNT, 1.0)
-    return 0.5 * type_bonus + 0.3 * desc_quality + 0.2 * topic_richness
+    return (
+        RELEVANCE_TYPE_WEIGHT * type_bonus
+        + RELEVANCE_DESC_WEIGHT * desc_quality
+        + RELEVANCE_TOPIC_WEIGHT * topic_richness
+    )
 
 
 def _maintenance(item: AgentExtensionItem) -> float:
@@ -54,7 +63,10 @@ def _maintenance(item: AgentExtensionItem) -> float:
     contributor_score = min(
         math.log1p(item.contributors_count) / math.log1p(CONTRIBUTOR_SATURATION), 1.0
     )
-    return 0.5 * has_license + 0.5 * contributor_score
+    return (
+        MAINTENANCE_LICENSE_WEIGHT * has_license
+        + MAINTENANCE_CONTRIBUTOR_WEIGHT * contributor_score
+    )
 
 
 def _credibility(item: AgentExtensionItem) -> float:

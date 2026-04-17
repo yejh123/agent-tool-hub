@@ -30,6 +30,18 @@ TOPIC_RICHNESS_MAX_COUNT = 5
 CONTRIBUTOR_SATURATION = 20
 FOLLOWER_SATURATION = 10_000
 
+# Relevance sub-weights (must sum to 1.0)
+RELEVANCE_TYPE_WEIGHT = 0.5
+RELEVANCE_DESC_WEIGHT = 0.3
+RELEVANCE_TOPIC_WEIGHT = 0.2
+
+# Maintenance sub-weights (must sum to 1.0)
+MAINTENANCE_LICENSE_WEIGHT = 0.5
+MAINTENANCE_CONTRIBUTOR_WEIGHT = 0.5
+
+# Frontmatter enrichment
+MAX_FRONTMATTER_NAME_LENGTH = 120
+
 # Relevance filter
 MIN_STARS = 3
 BLOCKLISTED_KEYWORDS: frozenset[str] = frozenset({
@@ -77,6 +89,7 @@ SUBAGENT_PATH_RE = r"^(?:.+/)?agents?/([^/]+)\.md$"
 COMMAND_PATH_RE = r"^(?:.+/)?commands?/([^/]+)\.md$"
 PLUGIN_MANIFEST_PATH_RE = r"^(?:(.+)/)?\.claude-plugin/plugin\.json$"
 MARKETPLACE_PATH_RE = r"^(?:(.+)/)?\.claude-plugin/marketplace\.json$"
+HOOK_MANIFEST_RE = r"^(?:.+/)?hooks?/hooks\.json$"
 
 # Filenames that must never count as subagents/commands
 IDENTIFIER_EXCLUDED_NAMES: frozenset[str] = frozenset({
@@ -92,13 +105,13 @@ IDENTIFIER_EXCLUDED_NAMES: frozenset[str] = frozenset({
 # Matched case-insensitively against ``path_in_repo``. Anchored with leading/
 # trailing ``/`` so ``tests/`` only matches a directory component, not
 # ``contests/`` or ``tests.py``.
-EXCLUDED_PATH_FRAGMENTS: tuple[str, ...] = (
+EXCLUDED_PATH_FRAGMENTS: frozenset[str] = frozenset({
     "tests/fixtures/",
     "test/fixtures/",
     "tests/invalid/",
     "test/invalid/",
     "__tests__/",
-)
+})
 
 # Hook detection keywords (name/description/topics)
 HOOK_KEYWORDS: tuple[str, ...] = ("hook", "hooks")

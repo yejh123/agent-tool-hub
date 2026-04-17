@@ -79,10 +79,10 @@ def union_awesome_repos(seeds: Seeds, types: list[AgentExtensionType]) -> list[s
     Preserves first-seen order for deterministic runs.
     """
     seen: set[str] = set()
-    result: list[str] = []
+    ordered_slugs: list[str] = []
     for t in types:
         for slug in seeds.get(t, []):
             if slug not in seen:
                 seen.add(slug)
-                result.append(slug)
-    return result
+                ordered_slugs.append(slug)
+    return ordered_slugs
