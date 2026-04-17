@@ -1,6 +1,6 @@
 """Repo-level identification: run all identifiers on one repo."""
 
-from agent_tool_hub.content.orchestrate import SharedCache
+from agent_tool_hub.fetch.shared_cache import SharedCache
 from agent_tool_hub.identifiers import IDENTIFIERS
 from agent_tool_hub.identifiers.base import IdentifiedItem, build_item_id
 from agent_tool_hub.identifiers.plugin import identify_with_marketplace

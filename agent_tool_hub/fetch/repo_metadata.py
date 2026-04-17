@@ -18,7 +18,7 @@ _METADATA_PHASE = "repo_metadata"
 _DEAD_LINKS_PHASE = "dead_links"
 
 
-def _parsed_to_metadata(parsed: dict, default_branch: str = "main") -> RepoMetadata:
+def _api_response_to_metadata(parsed: dict, default_branch: str = "main") -> RepoMetadata:
     """Convert ``GitHubClient.parse_repo_data`` output into a RepoMetadata.
 
     ``parse_repo_data`` returns a flat dict; we re-shape fields to match
@@ -123,7 +123,7 @@ async def fetch_repo_metadata(
             checkpoint.save_partial(phase=_DEAD_LINKS_PHASE, partial_data=new_dead)
             continue
         # Store the raw parsed dict so resumption is JSON-friendly
-        meta = _parsed_to_metadata(parsed=raw)
+        meta = _api_response_to_metadata(parsed=raw)
         results_raw[slug] = meta.model_dump()
         checkpoint.save_partial(phase=_METADATA_PHASE, partial_data=results_raw)
 

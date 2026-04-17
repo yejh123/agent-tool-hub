@@ -1,6 +1,6 @@
 """Tests for agent_tool_hub.identify."""
 
-from agent_tool_hub.content.orchestrate import SharedCache
+from agent_tool_hub.fetch.shared_cache import SharedCache
 from agent_tool_hub.identifiers.base import IdentifiedItem
 from agent_tool_hub.identify import (
     _source_url,

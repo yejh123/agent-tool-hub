@@ -132,7 +132,7 @@ def extract_links_from_readmes(readmes: dict[str, str | None]) -> dict[str, list
     return links_by_source
 
 
-def save_links(
+def save_links_checkpoint(
     links_by_source: dict[str, list[AwesomeLink]], checkpoint: PipelineCheckpoint
 ) -> None:
     """Persist the links-by-source mapping to the shared checkpoint."""

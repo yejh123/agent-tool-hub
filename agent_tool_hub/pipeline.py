@@ -6,19 +6,21 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import httpx
-from tqdm import tqdm
 
 from agent_tool_hub.checkpoint import PipelineCheckpoint
 from agent_tool_hub.config import BATCH_SIZE, PipelineConfig
-from agent_tool_hub.content import ContentFetcher, SharedCache
 from agent_tool_hub.content.enrich import (
     enrich_item_descriptions,
     extract_readme_description,
 )
 from agent_tool_hub.dedup import deduplicate
+from agent_tool_hub.fetch import (
+    SharedCache,
+    fetch_marketplace_files,
+    fetch_shared_content,
+)
 from agent_tool_hub.filter import filter_items
 from agent_tool_hub.github_client import GitHubClient, resolve_token
-from agent_tool_hub.identifiers.plugin import find_marketplace_paths
 from agent_tool_hub.identify import identify_all, validate_seed_coverage
 from agent_tool_hub.models import (
     AgentExtensionItem,
@@ -34,41 +36,6 @@ from agent_tool_hub.validate import validate_items
 logger = get_logger(__name__)
 
 _README_FILENAMES = ("README.md", "readme.md", "Readme.md")
-
-
-async def _fetch_marketplaces(
-    shared: SharedCache, gh: GitHubClient, client: httpx.AsyncClient
-) -> dict[str, dict[str, str]]:
-    """For each repo that contains a ``marketplace.json``, fetch its raw body.
-
-    Returns ``{repo_full_name: {marketplace_path: raw_text}}``.
-    """
-    jobs: list[tuple[str, str]] = []
-    for full_name, tree in shared.trees.items():
-        for mkt_path in find_marketplace_paths(tree=tree, subpath=None):
-            jobs.append((full_name, mkt_path))
-
-    if not jobs:
-        return {}
-
-    logger.info(f"plugin: fetching {len(jobs)} marketplace.json files")
-
-    async def _one(full_name: str, mkt_path: str) -> tuple[str, str, str | None]:
-        repo = shared.repos.get(full_name)
-        ref = repo.default_branch if repo else "main"
-        content = await gh.fetch_raw_file(
-            full_name=full_name, path=mkt_path, ref=ref, client=client
-        )
-        return full_name, mkt_path, content
-
-    marketplace_files: dict[str, dict[str, str]] = {}
-    tasks = [_one(f, p) for f, p in jobs]
-    for coro in tqdm(asyncio.as_completed(tasks), total=len(tasks), desc="marketplace.json"):
-        full_name, mkt_path, content = await coro
-        if content is None:
-            continue
-        marketplace_files.setdefault(full_name, {})[mkt_path] = content
-    return marketplace_files
 
 
 async def enrich_repo_metadata(
@@ -232,13 +199,14 @@ async def build_types(
 
     async with httpx.AsyncClient() as client:
         # Phase 1: Shared fetch (runs once for all types)
-        fetcher = ContentFetcher(gh=gh, client=client, config=config)
-        shared = await fetcher.fetch_all(seeds=seeds, types=types)
+        shared = await fetch_shared_content(
+            gh=gh, client=client, config=config, seeds=seeds, types=types
+        )
 
         # Phase 2: Marketplace files (plugin-specific extra fetch)
         need_marketplace = AgentExtensionType.PLUGIN in types
         marketplace_cache: dict[str, dict[str, str]] = (
-            await _fetch_marketplaces(shared=shared, gh=gh, client=client)
+            await fetch_marketplace_files(shared=shared, gh=gh, client=client)
             if need_marketplace
             else {}
         )
