@@ -1,14 +1,14 @@
-"""Tests for agent_tool_hub.content.enrich — metadata path resolution and extraction."""
+"""Tests for agent_tool_hub.enrich — metadata path resolution and extraction."""
 
-from agent_tool_hub.content.enrich import (
+from agent_tool_hub.enrich.frontmatter import (
     _extract_hook_desc,
     _extract_name_desc,
     _metadata_candidates,
     _parse_frontmatter,
     _parse_frontmatter_lenient,
     _parse_metadata,
-    extract_readme_description,
 )
+from agent_tool_hub.enrich.readme import extract_readme_description
 from agent_tool_hub.models import AgentExtensionItem, AgentExtensionType
 
 

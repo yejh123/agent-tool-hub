@@ -1,4 +1,4 @@
-"""Always-on per-item metadata enrichment.
+"""Frontmatter enrichment: parse YAML/JSON/TOML metadata for each item.
 
 Each agent extension type has a primary metadata file that carries its
 canonical ``name`` and ``description``:
@@ -199,49 +199,6 @@ def _extract_hook_desc(parsed: dict) -> tuple[str | None, str | None]:
     if not events:
         return name, None
     return name, f"Hooks for {', '.join(events)} events"
-
-
-_TITLE_RE = re.compile(r"^#{1,6}\s")
-_BADGE_RE = re.compile(r"^\[!\[")
-_HTML_TAG_RE = re.compile(r"^<")
-_SETEXT_UNDERLINE_RE = re.compile(r"^(={3,}|-{3,})\s*$")
-
-
-def extract_readme_description(readme_text: str) -> str | None:
-    """Extract the first meaningful paragraph from a README.
-
-    Skips ATX headings (``# ...``), setext headings (underlined with
-    ``===`` or ``---``), badges, blank lines, HTML tags, and GitHub
-    alerts.  Returns the first remaining non-empty line, stripped,
-    or ``None`` if nothing qualifies.
-    """
-    lines = readme_text.splitlines()
-    skip_indices: set[int] = set()
-
-    # Pre-scan: mark setext heading pairs (title line + underline)
-    for i, line in enumerate(lines):
-        if _SETEXT_UNDERLINE_RE.match(line.strip()) and i > 0:
-            prev = lines[i - 1].strip()
-            if prev and not _SETEXT_UNDERLINE_RE.match(prev):
-                skip_indices.add(i - 1)
-                skip_indices.add(i)
-
-    for i, line in enumerate(lines):
-        if i in skip_indices:
-            continue
-        stripped = line.strip()
-        if not stripped:
-            continue
-        if _TITLE_RE.match(stripped):
-            continue
-        if _BADGE_RE.match(stripped):
-            continue
-        if _HTML_TAG_RE.match(stripped):
-            continue
-        if stripped.startswith("[!"):
-            continue
-        return stripped
-    return None
 
 
 async def enrich_item_descriptions(
