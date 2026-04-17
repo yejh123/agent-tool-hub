@@ -19,11 +19,15 @@ The current layout has three problems:
 - Make the pipeline phase order visible in the directory layout.
 - Each file has one responsibility. `pipeline.py` is orchestration only.
 - Generic utilities live in a `utils/` package with a clear rule: **zero imports from `agent_tool_hub.*`**.
-- Preserve behavior. Tests update only for import paths and two field renames.
+- Preserve behavior. Tests update only for import paths, field renames, function renames, and file renames — all mechanical find-and-replace. See "Impact on Tests."
+
+### Public API definition
+
+"Public API" in this spec means the **stable module-qualified import paths** consumers depend on (e.g., `from agent_tool_hub.pipeline import build_catalogs`, `from agent_tool_hub.models import AgentExtensionItem`). The top-level `agent_tool_hub/__init__.py` is intentionally thin and does not re-export; consumers import from leaf modules directly. Preserving behavior means preserving these import paths (after the documented renames).
 
 ## Non-goals
 
-- No `Pipeline` class. The orchestrator stays as two plain functions (`build_types`, `_build_type_catalog`). See "Orchestration shape" below.
+- No `Pipeline` class. The orchestrator stays as two plain functions (`build_catalogs`, `_build_catalog_for_type`). See "Orchestration shape" below.
 - No `Stage` interface / registry abstraction. Stages are heterogeneous (some return values, some mutate in place, some have side effects only); forcing a uniform shape requires a bag-of-state context object that becomes a god-object.
 - No `batch_gather` utility extraction for the repeated async-batching pattern. Deferred as a focused follow-up.
 - No loop-variable rename sweep (`data`, `result`, `item`, etc.). Only two field-level renames on models.
@@ -37,7 +41,7 @@ agent_tool_hub/
 ├── __init__.py                   # public re-exports
 ├── __main__.py
 ├── cli.py
-├── pipeline.py                   # thin orchestrator (~80 lines)
+├── pipeline.py                   # thin orchestrator (~80–100 lines)
 │
 │   # Shared primitives (flat — these are leaves, not phases)
 ├── models.py
@@ -56,7 +60,7 @@ agent_tool_hub/
 ├── filter.py                     # flat — one shared rule today; expected to grow into filter/ later
 ├── dedup.py                      # flat — one shared algorithm today
 ├── score.py                      # flat — one shared algorithm today; expected to grow into score/ later
-├── writer.py                     # was pipeline._write_catalog
+├── catalog_writer.py             # was pipeline._write_catalog — name is specific to avoid collision with the output/ directory (generated JSON target)
 │
 ├── validate/                     # per-type pattern already exists — surface it as a folder
 │   ├── __init__.py               # exports validate_items, holds _VALIDATORS registry
@@ -103,7 +107,7 @@ agent_tool_hub/
 | Before | After | Notes |
 |--------|-------|-------|
 | `utils.py` | `utils/logging.py` | Pure logging helpers. |
-| — | `utils/atomic_write.py` | New. `atomic_write_text(path, content)` extracted from `checkpoint._atomic_write` and reused by `writer.py`. |
+| — | `utils/atomic_write.py` | New. `atomic_write_text(path, content)` extracted from `checkpoint._atomic_write` and reused by `catalog_writer.py`. |
 | `content/fetch_readmes.py` | `fetch/awesome_readmes.py` | Same code, new import path. |
 | `content/fetch_repos.py` | `fetch/repo_metadata.py` | Same. |
 | `content/fetch_trees.py` | `fetch/repo_trees.py` | Same. |
@@ -114,7 +118,7 @@ agent_tool_hub/
 | `content/enrich.py::extract_readme_description` | `enrich/readme.py` | Moves out; joined by the orchestrator from `pipeline.py`. |
 | `pipeline.enrich_readme_descriptions` | `enrich/readme.py::enrich_readme_descriptions` | Joins `extract_readme_description`. |
 | `pipeline.enrich_repo_metadata` | `enrich/github_counts.py::enrich_github_counts` | Renamed: the old name said "metadata" but only fetched contributors + owner followers. |
-| `pipeline._write_catalog` | `writer.py::write_catalog` | Uses `utils/atomic_write.py`. |
+| `pipeline._write_catalog` | `catalog_writer.py::write_catalog` | Uses `utils/atomic_write.py`. |
 | `identifiers/` | `identify/` | Folder renamed. Contents unchanged except `__init__.py` and addition of `runner.py`. |
 | `identify.py` | `identify/runner.py` | Body unchanged. |
 | `validate.py` | `validate/` (folder) | Per-type pattern already exists; split `_validate_skill`/`_validate_subagent`/... into one file each. `validate/base.py` holds the `ItemValidator` type and `validate_items()` dispatcher. `validate/__init__.py` holds the `_VALIDATORS` registry and re-exports `validate_items`. |
@@ -134,6 +138,7 @@ Names that currently don't reveal intent at a glance:
 | Before | After | Reason |
 |--------|-------|--------|
 | `pipeline.build_types` | `pipeline.build_catalogs` | The output is catalog JSON files, not "types." Name should reveal output. |
+| `pipeline._build_catalog_for_type` (new helper) | `pipeline._build_catalog_for_type` | Parallels `build_catalogs` (top-level builds many; helper builds one). "Type catalog" alone is jargon. |
 | `cli.build_cmd` | `cli.build_catalog_cmd` | Matches `build_catalogs`. CLI subcommand string stays as `build` (user-visible, no breakage). |
 | `cli.build_all_cmd` | `cli.build_all_catalogs_cmd` | Same. CLI subcommand stays as `build-all`. |
 | `identify.identify_all` | `identify.identify_all_items` | What's identified across all types is items; "all" alone is vague. |
@@ -195,7 +200,7 @@ async def build_catalogs(
         catalogs: dict[AgentExtensionType, list[AgentExtensionItem]] = {}
         for item_type in types:
             items_of_type = [i for i in all_items if i.item_type == item_type]
-            catalogs[item_type] = await _build_type_catalog(
+            catalogs[item_type] = await _build_catalog_for_type(
                 item_type=item_type,
                 items=items_of_type,
                 shared=shared,
@@ -206,7 +211,7 @@ async def build_catalogs(
     return catalogs
 
 
-async def _build_type_catalog(
+async def _build_catalog_for_type(
     item_type: AgentExtensionType,
     items: list[AgentExtensionItem],
     shared: SharedCache,
@@ -249,6 +254,16 @@ async def _build_type_catalog(
 
 A `Pipeline` class would be appropriate if the orchestrator grew multi-run state (e.g., incremental mode with diffs between runs), mutable shared caches across invocations, or enough methods to justify a namespace. None of those exist today.
 
+### Note on `_build_catalog_for_type` argument count
+
+This helper takes 6 parameters: `item_type, items, shared, gh, client, config`. The CLAUDE.md guideline is "max 3 function arguments." This is an intentional exception because:
+
+- The params split cleanly into two groups: domain (`item_type, items, shared`) and infra (`gh, client, config`).
+- Bundling the infra group into a `PipelineContext` dataclass reduces the signature to 4 params, still over the limit, while obscuring which specific objects the helper uses.
+- The helper is private (`_` prefix) and called from exactly one place inside the same module — the normal harm of a wide signature (public API surface, unclear grouping) does not apply here.
+
+The 3-arg rule is a heuristic to prevent unclear API surfaces; it does not apply to tightly-scoped private helpers with already-grouped concerns.
+
 ## Future Per-Type Extensions
 
 The next planned round introduces per-type rules for filter/score/dedup. This spec intentionally does **not** preemptively convert `filter.py`, `score.py`, and `dedup.py` into folders, because:
@@ -276,7 +291,7 @@ When per-type filtering is designed, `filter.py` should be converted to `filter/
 
 By contrast, `fetch/`, `identify/`, and `enrich/` each hold 3+ cohesive files that implement one pipeline phase. The folder boundary conveys meaning.
 
-Post-enrich stages (`filter`, `dedup`, `validate`, `score`, `writer`) are grouped in `pipeline.py`'s call order — but each is a small independent module. A `postprocess/` folder would group them by "when they run," not by shared code, so they stay flat.
+Post-enrich stages (`filter`, `dedup`, `validate`, `score`, `catalog_writer`) are grouped in `pipeline.py`'s call order — but each is a small independent module. A `postprocess/` folder would group them by "when they run," not by shared code, so they stay flat.
 
 ### Why `ContentFetcher` becomes a function
 
@@ -301,20 +316,24 @@ Test files update in four ways only:
 
 No test logic changes. If a test fails for any reason beyond import/attribute renames, the restructure has introduced a regression and must be fixed before landing.
 
+### Checkpoint cache compatibility
+
+The restructure preserves checkpoint compatibility. Phase name literals (`"contributors"`, `"followers"`, `"readme_desc"`, `"frontmatter"`, `"01_identified"`, `"05_scored"`, `"repo_metadata"`, `"dead_links"`) are string constants inside function bodies, not tied to module or function names. Moving `enrich_repo_metadata` to `enrich/github_counts.py::enrich_github_counts` does not change the `"contributors"` / `"followers"` phase keys it writes under. Existing `.cache/` directories from prior runs remain valid after the restructure.
+
 ## Execution Order
 
-This design is intentionally amenable to a step-by-step implementation plan:
+This design is intentionally amenable to a step-by-step implementation plan. **After every step, the test suite must pass.** Each step updates `pipeline.py`'s imports incrementally, so `pipeline.py` is never in a broken state between steps.
 
-1. Create `utils/` with `logging.py` (move `utils.py`) and `atomic_write.py` (new).
-2. Create `fetch/` by moving `content/*.py` (minus `enrich.py`), splitting `orchestrate.py` into `shared_cache.py` + `fetcher.py`, and extracting `_fetch_marketplaces` from `pipeline.py`.
-3. Create `identify/` by renaming `identifiers/` and moving `identify.py` to `identify/runner.py`.
-4. Create `enrich/` by splitting `content/enrich.py` into `frontmatter.py` + `readme.py`, and moving the two enrich functions out of `pipeline.py`.
-5. Create `writer.py` by moving `pipeline._write_catalog`.
-6. Split `validate.py` into `validate/` folder (one file per type, registry in `__init__.py`, dispatcher in `base.py`).
-7. Rename model fields (`extra` → `validation_errors`, `version` → `generated_on`).
-8. Refactor `pipeline.py` into `build_types` + `_build_type_catalog` (see "Orchestration shape"); add `gh: GitHubClient | None = None` test seam.
-9. Update all tests' imports and field references; rename `tests/test_content_awesome.py` → `tests/test_fetch_awesome.py`.
-10. Delete now-empty `content/`.
-11. Run full test suite; run the pipeline end-to-end against a small seed subset to confirm no behavior drift.
+1. Create `utils/` with `logging.py` (move `utils.py`) and `atomic_write.py` (new). Update `pipeline.py` and all other importers of `agent_tool_hub.utils` to import from `agent_tool_hub.utils.logging`. Run tests.
+2. Create `fetch/` by moving `content/*.py` (minus `enrich.py`), splitting `orchestrate.py` into `shared_cache.py` + `fetcher.py`, and extracting `_fetch_marketplaces` from `pipeline.py`. Update `pipeline.py` imports. Run tests.
+3. Create `identify/` by renaming `identifiers/` and moving `identify.py` to `identify/runner.py`. Apply function renames (`identify_all` → `identify_all_items`, `identify_repo` → `identify_repo_items`, `_to_agent_item` → `_identified_to_agent_item`). Update `pipeline.py` imports. Run tests.
+4. Create `enrich/` by splitting `content/enrich.py` into `frontmatter.py` + `readme.py`, and moving the two enrich functions out of `pipeline.py`. Apply function rename (`enrich_repo_metadata` → `enrich_github_counts`). Update `pipeline.py` imports. Run tests.
+5. Create `catalog_writer.py` by moving `pipeline._write_catalog`. Run tests.
+6. Split `validate.py` into `validate/` folder (one file per type, registry in `__init__.py`, dispatcher in `base.py`). Run tests.
+7. Rename model fields (`extra` → `validation_errors`, `version` → `generated_on`). Update all field-access sites including tests. Run tests.
+8. Refactor `pipeline.py` into `build_catalogs` + `_build_catalog_for_type` (see "Orchestration shape"); apply remaining function renames (`build_types` → `build_catalogs`, `cli.build_cmd` → `cli.build_catalog_cmd`, `cli.build_all_cmd` → `cli.build_all_catalogs_cmd`, `cli._print_stats` → `cli._print_type_stats`, `seeds.union_awesome_repos` → `seeds.collect_awesome_repo_slugs`, `github_client.parse_repo_data` → `parse_repo_response`, `fetch.repo_metadata._parsed_to_metadata` → `_api_response_to_metadata`, `fetch.awesome_readmes.save_links` → `save_links_checkpoint`); add `gh: GitHubClient | None = None` test seam. Run tests.
+9. Update remaining test imports and references; rename `tests/test_content_awesome.py` → `tests/test_fetch_awesome.py`. Run tests.
+10. Delete now-empty `content/`. Run tests.
+11. Run the pipeline end-to-end against a small seed subset to confirm no behavior drift (catalog output hashes match pre-restructure baseline, modulo the `validation_errors` and `generated_on` field renames in JSON).
 
 Each step is independently testable and revertable.
