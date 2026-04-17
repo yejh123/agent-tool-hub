@@ -28,7 +28,7 @@ from agent_tool_hub.models import (
 )
 from agent_tool_hub.score import score_items
 from agent_tool_hub.seeds import Seeds, load_seeds
-from agent_tool_hub.utils import get_logger
+from agent_tool_hub.utils.logging import get_logger
 from agent_tool_hub.validate import validate_items
 
 logger = get_logger(__name__)

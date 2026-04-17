@@ -21,7 +21,7 @@ from agent_tool_hub.config import (
 )
 from agent_tool_hub.identifiers.base import IdentifiedItem, within_subpath
 from agent_tool_hub.models import RepoMetadata
-from agent_tool_hub.utils import get_logger
+from agent_tool_hub.utils.logging import get_logger
 
 logger = get_logger(__name__)
 

@@ -29,7 +29,7 @@ from agent_tool_hub.checkpoint import PipelineCheckpoint
 from agent_tool_hub.config import MAX_FRONTMATTER_NAME_LENGTH
 from agent_tool_hub.github_client import GitHubClient
 from agent_tool_hub.models import AgentExtensionItem, AgentExtensionType, RepoMetadata
-from agent_tool_hub.utils import get_logger
+from agent_tool_hub.utils.logging import get_logger
 
 logger = get_logger(__name__)
 

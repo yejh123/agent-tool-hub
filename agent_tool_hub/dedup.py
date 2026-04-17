@@ -4,7 +4,7 @@ import re
 from collections import defaultdict
 
 from agent_tool_hub.models import AgentExtensionItem
-from agent_tool_hub.utils import get_logger
+from agent_tool_hub.utils.logging import get_logger
 
 logger = get_logger(__name__)
 

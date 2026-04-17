@@ -25,7 +25,7 @@ from agent_tool_hub.config import (
 )
 from agent_tool_hub.models import AgentExtensionItem, AgentExtensionType
 from agent_tool_hub.pipeline import build_types
-from agent_tool_hub.utils import setup_logging
+from agent_tool_hub.utils.logging import setup_logging
 
 BUILDABLE_TYPES: list[AgentExtensionType] = list(AgentExtensionType)
 

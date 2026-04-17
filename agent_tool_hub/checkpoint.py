@@ -6,7 +6,8 @@ import time
 from pathlib import Path
 from typing import Any
 
-from agent_tool_hub.utils import get_logger
+from agent_tool_hub.utils.atomic_write import atomic_write_text
+from agent_tool_hub.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
@@ -97,10 +98,7 @@ class PipelineCheckpoint:
 
     def _atomic_write(self, path: Path, content: str) -> None:
         """Write content atomically via tmp file + rename."""
-        self._cache_dir.mkdir(parents=True, exist_ok=True)
-        tmp_path = path.with_suffix(".tmp")
-        tmp_path.write_text(content, encoding="utf-8")
-        tmp_path.rename(path)
+        atomic_write_text(path=path, content=content)
 
     def _update_metadata(self, phase: str, complete: bool = True) -> None:
         """Update metadata.json with timestamp for a phase."""

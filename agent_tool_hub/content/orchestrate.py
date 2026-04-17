@@ -17,7 +17,7 @@ from agent_tool_hub.content.fetch_trees import fetch_repo_trees
 from agent_tool_hub.github_client import GitHubClient
 from agent_tool_hub.models import AgentExtensionType, RepoMetadata
 from agent_tool_hub.seeds import Seeds, union_awesome_repos
-from agent_tool_hub.utils import get_logger
+from agent_tool_hub.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
