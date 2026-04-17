@@ -85,13 +85,7 @@ def _shared_options(command: click.Command) -> click.Command:
                 "(skill/subagent/command/plugin only)."
             ),
         ),
-        click.option(
-            "-v",
-            "--verbose",
-            is_flag=True,
-            default=False,
-            help="Enable debug logging.",
-        ),
+        click.option("-v", "--verbose", is_flag=True, default=False, help="Enable debug logging."),
         click.option(
             "--stats",
             is_flag=True,

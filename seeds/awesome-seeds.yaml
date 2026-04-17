@@ -2,29 +2,309 @@
 #
 # Each top-level key is an AgentExtensionType value.
 # Each list entry is an `owner/repo` slug pointing to either:
-#   - an awesome list (README parsed for GitHub links), or
-#   - a direct container repo (tree scanned directly).
+#   (A) an awesome list — README parsed for GitHub links to repos with extensions
+#   (C) a container repo — tree scanned directly for multiple extension items
+#
+# NOT allowed: standalone tools/servers/SDKs/frameworks that would only
+# produce one generic repo-level catalog item.
 #
 # Same slug can appear under multiple types; the pipeline de-duplicates
 # awesome README fetches across types and runs type-specific identifiers.
+#
+# All repos have >500 GitHub stars (verified 2026-04-16).
 
 skill:
+  # --- Official / Anthropic ---
+  # https://github.com/anthropics/skills (119k stars)
+  # Public repository for Agent Skills — 18 SKILL.md files + marketplace.json (C)
   - anthropics/skills
+  # https://github.com/anthropics/anthropic-cookbook (41k stars)
+  # Notebooks/recipes for Claude — 4 SKILL.md files in skills/ dirs (C)
+  - anthropics/anthropic-cookbook
+
+  # --- Container repos with SKILL.md files (C) ---
+  # https://github.com/obra/superpowers (156k stars)
+  # Agentic skills framework — 14 SKILL.md + agents + commands + hooks + plugin.json (C)
+  - obra/superpowers
+  # https://github.com/obra/superpowers-skills (618 stars)
+  # Community-editable skills for superpowers plugin — 31 SKILL.md files (C)
+  - obra/superpowers-skills
+  # https://github.com/Jeffallan/claude-skills (8k stars)
+  # 66 specialized skills for full-stack developers — 66 SKILL.md files (C)
+  - Jeffallan/claude-skills
+  # https://github.com/addyosmani/agent-skills (17k stars)
+  # Production-grade engineering skills — 21 SKILL.md + agents + plugin.json (C)
+  - addyosmani/agent-skills
+  # https://github.com/addyosmani/web-quality-skills (2k stars)
+  # Web quality skills based on Lighthouse/Core Web Vitals — 6 SKILL.md files (C)
+  - addyosmani/web-quality-skills
+  # https://github.com/feiskyer/claude-code-settings (1k stars)
+  # Claude Code settings, commands, agents — 20 SKILL.md + 7 agents + 6 plugin.json (C)
+  - feiskyer/claude-code-settings
+  # https://github.com/google-gemini/gemini-skills (3k stars)
+  # Skills for the Gemini API and SDK — 4 SKILL.md files (C)
+  - google-gemini/gemini-skills
+  # https://github.com/automazeio/ccpm (8k stars)
+  # Project management skill system for Agents — 1 SKILL.md (C)
+  - automazeio/ccpm
+  # https://github.com/new-silvermoon/awesome-android-agent-skills (722 stars)
+  # Agent Skills for modern Android development — 17 SKILL.md files (C)
+  - new-silvermoon/awesome-android-agent-skills
+  # https://github.com/luongnv89/claude-howto (27k stars)
+  # Guide to Claude Code with templates — 25 SKILL.md + plugin.json + hooks (C)
+  - luongnv89/claude-howto
+  # https://github.com/ComposioHQ/awesome-codex-skills (756 stars)
+  # Codex skills — 39 SKILL.md files (C/hybrid)
+  - ComposioHQ/awesome-codex-skills
+
+  # --- Awesome lists with README links to skill repos (A) ---
+  # https://github.com/affaan-m/everything-claude-code (159k stars)
+  # Skills, instincts, memory, security, and research-first dev for Claude Code and beyond
+  - affaan-m/everything-claude-code
+  # https://github.com/ComposioHQ/awesome-claude-skills (54k stars)
+  # Curated list of awesome Claude Skills, resources, and tools
+  - ComposioHQ/awesome-claude-skills
+  # https://github.com/VoltAgent/awesome-openclaw-skills (46k stars)
+  # 5,400+ skills filtered and categorized from the OpenClaw Skills Registry
+  - VoltAgent/awesome-openclaw-skills
+  # https://github.com/shanraisshan/claude-code-best-practice (46k stars)
+  # From vibe coding to agentic engineering -- practice makes Claude perfect
+  - shanraisshan/claude-code-best-practice
+  # https://github.com/hesreallyhim/awesome-claude-code (39k stars)
+  # Curated list of skills, hooks, slash-commands, agent orchestrators, and plugins
   - hesreallyhim/awesome-claude-code
+  # https://github.com/sickn33/antigravity-awesome-skills (33k stars)
+  # 1,400+ installable agentic skills for Claude Code, Cursor, Codex CLI, Gemini CLI
+  - sickn33/antigravity-awesome-skills
+  # https://github.com/github/awesome-copilot (30k stars)
+  # Community-contributed instructions, agents, skills, and configs for GitHub Copilot
+  - github/awesome-copilot
+  # https://github.com/VoltAgent/awesome-agent-skills (16k stars)
+  # 1000+ agent skills from official dev teams and community, multi-platform
+  - VoltAgent/awesome-agent-skills
+  # https://github.com/alirezarezvani/claude-skills (11k stars)
+  # 232+ Claude Code skills & agent plugins for 10+ coding agents
+  - alirezarezvani/claude-skills
+  # https://github.com/travisvn/awesome-claude-skills (11k stars)
+  # Curated list of awesome Claude Skills -- particularly Claude Code
+  - travisvn/awesome-claude-skills
+  # https://github.com/BehiSecc/awesome-claude-skills (9k stars)
+  # A curated list of Claude Skills
+  - BehiSecc/awesome-claude-skills
+  # https://github.com/awesome-opencode/awesome-opencode (5k stars)
+  # Awesome plugins, themes, agents, projects, and resources for opencode.ai
+  - awesome-opencode/awesome-opencode
+  # https://github.com/heilcheng/awesome-agent-skills (4k stars)
+  # Tutorials, guides, and agent skills directories
+  - heilcheng/awesome-agent-skills
+  # https://github.com/jeremylongshore/claude-code-plugins-plus-skills (2k stars)
+  # 340 plugins + 1367 agent skills for Claude Code with CCPI package manager
+  - jeremylongshore/claude-code-plugins-plus-skills
+  # https://github.com/Prat011/awesome-llm-skills (1k stars)
+  # LLM and AI Agent Skills for Claude Code, Codex, Gemini CLI
+  - Prat011/awesome-llm-skills
+  # https://github.com/alvinunreal/awesome-claude (1k stars)
+  # Curated list of awesome things related to Anthropic Claude
+  - alvinunreal/awesome-claude
+  # https://github.com/rohitg00/awesome-claude-code-toolkit (1k stars)
+  # 135 agents, 35 skills, 42 commands, 176+ plugins, 20 hooks, 14 MCP configs
+  - rohitg00/awesome-claude-code-toolkit
+  # https://github.com/daymade/claude-code-skills (854 stars)
+  # Professional Claude Code skills marketplace with production-ready skills
+  - daymade/claude-code-skills
+  # https://github.com/obra/superpowers-marketplace (852 stars)
+  # Curated Claude Code plugin marketplace — has marketplace.json
+  - obra/superpowers-marketplace
+  # https://github.com/skillmatic-ai/awesome-agent-skills (523 stars)
+  # The definitive resource for Agent Skills -- modular capabilities for AI agents
+  - skillmatic-ai/awesome-agent-skills
 
 subagent:
+  # --- Container repos with agents/*.md files (C) ---
+  # https://github.com/VoltAgent/awesome-claude-code-subagents (18k stars)
+  # 100+ specialized Claude Code subagents — agents/*.md files (C)
   - VoltAgent/awesome-claude-code-subagents
+  # https://github.com/vijaythecoder/awesome-claude-agents (4k stars)
+  # Orchestrated sub-agent dev team — agents/core/*.md, agents/specialized/*.md (C)
+  - vijaythecoder/awesome-claude-agents
+  # https://github.com/0xfurai/claude-code-subagents (833 stars)
+  # 100+ production-ready development subagents — agents/*.md files (C)
+  - 0xfurai/claude-code-subagents
+
+  # --- Awesome lists with README links to subagent repos (A) ---
+  # https://github.com/affaan-m/everything-claude-code (159k stars)
+  # Skills, instincts, memory, security, and research-first dev for Claude Code and beyond
+  - affaan-m/everything-claude-code
+  # https://github.com/hesreallyhim/awesome-claude-code (39k stars)
+  # Curated list of skills, hooks, slash-commands, agent orchestrators, and plugins
   - hesreallyhim/awesome-claude-code
+  # https://github.com/github/awesome-copilot (30k stars)
+  # Community-contributed instructions, agents, skills, and configs for GitHub Copilot
+  - github/awesome-copilot
+  # https://github.com/e2b-dev/awesome-ai-agents (27k stars)
+  # A list of AI autonomous agents
+  - e2b-dev/awesome-ai-agents
+  # https://github.com/awesome-opencode/awesome-opencode (5k stars)
+  # Awesome plugins, themes, agents, projects, and resources for opencode.ai
+  - awesome-opencode/awesome-opencode
+  # https://github.com/hesreallyhim/a-list-of-claude-code-agents (1k stars)
+  # Claude Code sub-agents submitted by the community
+  - hesreallyhim/a-list-of-claude-code-agents
+  # https://github.com/rohitg00/awesome-claude-code-toolkit (1k stars)
+  # 135 agents, 35 skills, 42 commands, 176+ plugins, 20 hooks, 14 MCP configs
+  - rohitg00/awesome-claude-code-toolkit
+  # https://github.com/ccplugins/awesome-claude-code-plugins (692 stars)
+  # Awesome Claude Code plugins -- slash commands, subagents, MCP servers, and hooks
+  - ccplugins/awesome-claude-code-plugins
 
 command:
+  # --- Container repos with commands/*.md files (C) ---
+  # https://github.com/qdhenry/Claude-Command-Suite (1k stars)
+  # Professional slash commands — .claude/commands/**/*.md files (C)
+  - qdhenry/Claude-Command-Suite
+
+  # --- Awesome lists with README links to command repos (A) ---
+  # https://github.com/affaan-m/everything-claude-code (159k stars)
+  # Skills, instincts, memory, security, and research-first dev for Claude Code and beyond
+  - affaan-m/everything-claude-code
+  # https://github.com/shanraisshan/claude-code-best-practice (46k stars)
+  # From vibe coding to agentic engineering -- practice makes Claude perfect
+  - shanraisshan/claude-code-best-practice
+  # https://github.com/hesreallyhim/awesome-claude-code (39k stars)
+  # Curated list of skills, hooks, slash-commands, agent orchestrators, and plugins
   - hesreallyhim/awesome-claude-code
+  # https://github.com/rohitg00/awesome-claude-code-toolkit (1k stars)
+  # 135 agents, 35 skills, 42 commands, 176+ plugins, 20 hooks, 14 MCP configs
+  - rohitg00/awesome-claude-code-toolkit
+  # https://github.com/ccplugins/awesome-claude-code-plugins (692 stars)
+  # Awesome Claude Code plugins -- slash commands, subagents, MCP servers, and hooks
+  - ccplugins/awesome-claude-code-plugins
 
 hook:
+  # --- Repos with "hook"/"hooks" in name/description/topics (repo-level detection) ---
+  # https://github.com/disler/claude-code-hooks-mastery (4k stars)
+  # Master Claude Code Hooks -- all 13 hook events as standalone Python scripts
+  - disler/claude-code-hooks-mastery
+  # https://github.com/severity1/claude-code-prompt-improver (1k stars)
+  # Intelligent prompt improver hook for Claude Code ("hook" in description)
+  - severity1/claude-code-prompt-improver
+  # https://github.com/disler/claude-code-hooks-multi-agent-observability (1k stars)
+  # Real-time monitoring for Claude Code agents through hook event tracking
+  - disler/claude-code-hooks-multi-agent-observability
+
+  # --- Awesome lists with README links to hook repos (A) ---
+  # https://github.com/affaan-m/everything-claude-code (159k stars)
+  # Skills, instincts, memory, security, and research-first dev for Claude Code and beyond
+  - affaan-m/everything-claude-code
+  # https://github.com/shanraisshan/claude-code-best-practice (46k stars)
+  # From vibe coding to agentic engineering -- practice makes Claude perfect
+  - shanraisshan/claude-code-best-practice
+  # https://github.com/hesreallyhim/awesome-claude-code (39k stars)
+  # Curated list of skills, hooks, slash-commands, agent orchestrators, and plugins
   - hesreallyhim/awesome-claude-code
+  # https://github.com/ComposioHQ/awesome-claude-plugins (1k stars)
+  # Plugins that extend Claude Code with custom commands, agents, hooks, and MCP servers
+  - ComposioHQ/awesome-claude-plugins
+  # https://github.com/rohitg00/awesome-claude-code-toolkit (1k stars)
+  # 135 agents, 35 skills, 42 commands, 176+ plugins, 20 hooks, 14 MCP configs
+  - rohitg00/awesome-claude-code-toolkit
+  # https://github.com/ccplugins/awesome-claude-code-plugins (692 stars)
+  # Awesome Claude Code plugins -- slash commands, subagents, MCP servers, and hooks
+  - ccplugins/awesome-claude-code-plugins
 
 plugin:
+  # --- Container repos with .claude-plugin/ manifests (C) ---
+  # https://github.com/anthropics/claude-plugins-official (17k stars)
+  # Official, Anthropic-managed directory of high quality Claude Code Plugins (C)
+  - anthropics/claude-plugins-official
+  # https://github.com/anthropics/knowledge-work-plugins (11k stars)
+  # Plugins for knowledge workers in Claude Cowork — marketplace.json + plugin.json (C)
+  - anthropics/knowledge-work-plugins
+  # https://github.com/obra/superpowers-marketplace (852 stars)
+  # Curated Claude Code plugin marketplace — marketplace.json (C)
+  - obra/superpowers-marketplace
+  # https://github.com/ananddtyagi/cc-marketplace (677 stars)
+  # Marketplace for Claude Code Plugins — marketplace.json + plugins/*/plugin.json (C)
+  - ananddtyagi/cc-marketplace
+
+  # --- Awesome lists with README links to plugin repos (A) ---
+  # https://github.com/affaan-m/everything-claude-code (159k stars)
+  # Skills, instincts, memory, security, and research-first dev for Claude Code and beyond
+  - affaan-m/everything-claude-code
+  # https://github.com/hesreallyhim/awesome-claude-code (39k stars)
+  # Curated list of skills, hooks, slash-commands, agent orchestrators, and plugins
   - hesreallyhim/awesome-claude-code
+  # https://github.com/github/awesome-copilot (30k stars)
+  # Community-contributed instructions, agents, skills, and configs for GitHub Copilot
+  - github/awesome-copilot
+  # https://github.com/alirezarezvani/claude-skills (11k stars)
+  # 232+ Claude Code skills & agent plugins for 10+ coding agents
+  - alirezarezvani/claude-skills
+  # https://github.com/awesome-opencode/awesome-opencode (5k stars)
+  # Awesome plugins, themes, agents, projects, and resources for opencode.ai
+  - awesome-opencode/awesome-opencode
+  # https://github.com/jeremylongshore/claude-code-plugins-plus-skills (2k stars)
+  # 340 plugins + 1367 agent skills for Claude Code with CCPI package manager
+  - jeremylongshore/claude-code-plugins-plus-skills
+  # https://github.com/ComposioHQ/awesome-claude-plugins (1k stars)
+  # Plugins that extend Claude Code with custom commands, agents, hooks, and MCP servers
+  - ComposioHQ/awesome-claude-plugins
+  # https://github.com/rohitg00/awesome-claude-code-toolkit (1k stars)
+  # 135 agents, 35 skills, 42 commands, 176+ plugins, 20 hooks, 14 MCP configs
+  - rohitg00/awesome-claude-code-toolkit
+  # https://github.com/ccplugins/awesome-claude-code-plugins (692 stars)
+  # Awesome Claude Code plugins -- slash commands, subagents, MCP servers, and hooks
+  - ccplugins/awesome-claude-code-plugins
 
 mcp_server:
+  # --- Awesome lists / directories with README links to MCP servers (A) ---
+  # https://github.com/punkpeye/awesome-mcp-servers (85k stars)
+  # A collection of MCP servers
   - punkpeye/awesome-mcp-servers
+  # https://github.com/appcypher/awesome-mcp-servers (5k stars)
+  # Awesome MCP Servers -- curated list of Model Context Protocol servers
+  - appcypher/awesome-mcp-servers
+  # https://github.com/wong2/awesome-mcp-servers (4k stars)
+  # A curated list of Model Context Protocol (MCP) servers
+  - wong2/awesome-mcp-servers
+  # https://github.com/yzfly/Awesome-MCP-ZH (7k stars)
+  # MCP curated resources in Chinese -- servers, clients, guides
+  - yzfly/Awesome-MCP-ZH
+  # https://github.com/chatmcp/mcpso (2k stars)
+  # Directory for Awesome MCP Servers
+  - chatmcp/mcpso
+  # https://github.com/jaw9c/awesome-remote-mcp-servers (1k stars)
+  # Remote MCP Servers
+  - jaw9c/awesome-remote-mcp-servers
+  # https://github.com/YuzeHao2023/Awesome-MCP-Servers (1k stars)
+  # A curated list of Model Context Protocol (MCP) servers
+  - YuzeHao2023/Awesome-MCP-Servers
+  # https://github.com/rohitg00/awesome-devops-mcp-servers (977 stars)
+  # MCP servers focused on DevOps tools and capabilities
+  - rohitg00/awesome-devops-mcp-servers
+  # https://github.com/MobinX/awesome-mcp-list (881 stars)
+  # A concise list for MCP servers
+  - MobinX/awesome-mcp-list
+  # https://github.com/cline/mcp-marketplace (763 stars)
+  # Official Cline MCP Marketplace for discovering/installing MCP servers
+  - cline/mcp-marketplace
+  # https://github.com/Puliczek/awesome-mcp-security (683 stars)
+  # Awesome MCP Security
+  - Puliczek/awesome-mcp-security
+  # https://github.com/TensorBlock/awesome-mcp-servers (618 stars)
+  # Comprehensive collection of Model Context Protocol (MCP) servers
+  - TensorBlock/awesome-mcp-servers
+  # https://github.com/demcp/awesome-web3-mcp-servers (606 stars)
+  # DeMCP -- decentralized MCP network with SSE proxies for MCP services
+  - demcp/awesome-web3-mcp-servers
+  # https://github.com/rohitg00/awesome-claude-code-toolkit (1k stars)
+  # 135 agents, 35 skills, 42 commands, 176+ plugins, 20 hooks, 14 MCP configs
+  - rohitg00/awesome-claude-code-toolkit
+
+  # --- Container repos with multiple MCP servers in subdirectories (C) ---
+  # https://github.com/modelcontextprotocol/servers (84k stars)
+  # Model Context Protocol Servers -- official reference implementations
   - modelcontextprotocol/servers
+  # https://github.com/microsoft/mcp (3k stars)
+  # Catalog of official Microsoft MCP server implementations
+  - microsoft/mcp
