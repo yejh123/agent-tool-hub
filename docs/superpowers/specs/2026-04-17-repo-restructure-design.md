@@ -23,10 +23,12 @@ The current layout has three problems:
 
 ## Non-goals
 
-- No `Stage` class / interface abstraction. Stages remain plain functions — there are six of them and they compose fine.
+- No `Pipeline` class. The orchestrator stays as two plain functions (`build_types`, `_build_type_catalog`). See "Orchestration shape" below.
+- No `Stage` interface / registry abstraction. Stages are heterogeneous (some return values, some mutate in place, some have side effects only); forcing a uniform shape requires a bag-of-state context object that becomes a god-object.
 - No `batch_gather` utility extraction for the repeated async-batching pattern. Deferred as a focused follow-up.
 - No loop-variable rename sweep (`data`, `result`, `item`, etc.). Only two field-level renames on models.
 - No public-API redesign beyond what the restructure forces. `__init__.py` exports the same surface.
+- No preemptive folder-conversion of `filter.py`, `score.py`, `dedup.py`. See "Future per-type extensions" below.
 
 ## Final Layout
 
@@ -50,12 +52,21 @@ agent_tool_hub/
 │   ├── logging.py                # was utils.py
 │   └── atomic_write.py           # extracted from checkpoint + writer
 │
-│   # Post-enrich stages (flat — each is small and independent)
-├── filter.py
-├── dedup.py
-├── validate.py
-├── score.py
+│   # Post-enrich stages
+├── filter.py                     # flat — one shared rule today; expected to grow into filter/ later
+├── dedup.py                      # flat — one shared algorithm today
+├── score.py                      # flat — one shared algorithm today; expected to grow into score/ later
 ├── writer.py                     # was pipeline._write_catalog
+│
+├── validate/                     # per-type pattern already exists — surface it as a folder
+│   ├── __init__.py               # exports validate_items, holds _VALIDATORS registry
+│   ├── base.py                   # ItemValidator type, validate_items() dispatcher
+│   ├── skill.py
+│   ├── subagent.py
+│   ├── command.py
+│   ├── plugin.py
+│   ├── hook.py
+│   └── mcp_server.py
 │
 │   # Phase folders — grouped where cohesion justifies it
 ├── fetch/                        # was content/
@@ -106,13 +117,14 @@ agent_tool_hub/
 | `pipeline._write_catalog` | `writer.py::write_catalog` | Uses `utils/atomic_write.py`. |
 | `identifiers/` | `identify/` | Folder renamed. Contents unchanged except `__init__.py` and addition of `runner.py`. |
 | `identify.py` | `identify/runner.py` | Body unchanged. |
+| `validate.py` | `validate/` (folder) | Per-type pattern already exists; split `_validate_skill`/`_validate_subagent`/... into one file each. `validate/base.py` holds the `ItemValidator` type and `validate_items()` dispatcher. `validate/__init__.py` holds the `_VALIDATORS` registry and re-exports `validate_items`. |
 
 ### Unchanged files (just import-path updates)
 
 - `cli.py`, `__main__.py`, `__init__.py`
 - `models.py`, `config.py`, `seeds.py`, `errors.py`
 - `github_client.py`, `checkpoint.py`
-- `filter.py`, `dedup.py`, `validate.py`, `score.py`
+- `filter.py`, `dedup.py`, `score.py`
 - Every `identify/*.py` matcher (`skill.py`, `subagent.py`, etc.)
 
 ### Field renames on Pydantic models
@@ -121,6 +133,113 @@ agent_tool_hub/
 |-------|--------|-------|--------|
 | `AgentExtensionItem` | `extra: dict` | `validation_errors: dict` | The field is only used for validation error details; current name says nothing. |
 | `CatalogOutput` | `version: str` | `generated_on: str` | It's a date stamp (`YYYY-MM-DD`), not a semver. |
+
+## Orchestration Shape
+
+`pipeline.py` stays as plain function composition — no `Pipeline` class, no `Stage` interface. Two functions:
+
+```python
+async def build_types(
+    types: list[AgentExtensionType],
+    config: PipelineConfig | None = None,
+    gh: GitHubClient | None = None,
+) -> dict[AgentExtensionType, list[AgentExtensionItem]]:
+    """Top-level controller. Runs shared fetch + identify once across all
+    types, then fans out to per-type postprocessing.
+    """
+    config = config or PipelineConfig()
+    gh = gh or GitHubClient(token=resolve_token())
+    seeds = load_seeds(path=config.seeds_path)
+
+    async with httpx.AsyncClient() as client:
+        shared = await fetch_shared_content(
+            gh=gh, client=client, config=config, seeds=seeds, types=types
+        )
+        marketplace_cache = (
+            await fetch_marketplace_files(shared=shared, gh=gh, client=client)
+            if AgentExtensionType.PLUGIN in types
+            else {}
+        )
+        all_items = identify_all(
+            shared=shared, seeds=seeds, types=types, marketplace_cache=marketplace_cache
+        )
+        validate_seed_coverage(seeds=seeds, items=all_items, types=types)
+
+        catalogs: dict[AgentExtensionType, list[AgentExtensionItem]] = {}
+        for item_type in types:
+            items_of_type = [i for i in all_items if i.item_type == item_type]
+            catalogs[item_type] = await _build_type_catalog(
+                item_type=item_type,
+                items=items_of_type,
+                shared=shared,
+                gh=gh,
+                client=client,
+                config=config,
+            )
+    return catalogs
+
+
+async def _build_type_catalog(
+    item_type: AgentExtensionType,
+    items: list[AgentExtensionItem],
+    shared: SharedCache,
+    gh: GitHubClient,
+    client: httpx.AsyncClient,
+    config: PipelineConfig,
+) -> list[AgentExtensionItem]:
+    """Per-type pipeline: filter → dedup → enrich × 3 → validate → score → write."""
+    checkpoint = PipelineCheckpoint(
+        cache_dir=config.cache_dir / item_type.value, ttl_hours=config.ttl_hours
+    )
+    checkpoint.cleanup_stale_tmp_files()
+
+    items = filter_items(items)
+    items = deduplicate(items)
+    if config.enrich_descriptions:
+        items = await enrich_item_descriptions(
+            items=items, repos=shared.repos, gh=gh, client=client, checkpoint=checkpoint
+        )
+    items = await enrich_github_counts(
+        items=items, gh=gh, client=client, checkpoint=checkpoint
+    )
+    items = await enrich_readme_descriptions(
+        items=items, repos=shared.repos, gh=gh, client=client, checkpoint=checkpoint
+    )
+    items = validate_items(items=items)
+    items = score_items(items)
+    items.sort(key=lambda i: i.quality_score, reverse=True)
+    write_catalog(item_type=item_type, items=items, output_dir=config.output_dir)
+    return items
+```
+
+### Why this shape
+
+1. **Stages are heterogeneous.** `fetch_shared_content` returns a `SharedCache`. `identify_all` returns a list. Enrichers mutate in place. `write_catalog` has side effects only. Forcing them into a uniform `Stage.run(context) -> context` interface requires a bag-of-state context object that accumulates responsibility.
+2. **Two differently-shaped loops.** Shared fetch runs once; per-type postprocessing runs six times with its own checkpoint. A flat stage list doesn't express this.
+3. **Conditional stages.** `fetch_marketplace_files` only runs when `PLUGIN` is in scope. A declarative registry makes this awkward.
+4. **Test seam via default parameters.** `gh: GitHubClient | None = None` lets tests inject a mock without constructing one; production defaults to `resolve_token()`. Same pattern can extend to `httpx.AsyncClient` if tests need it.
+5. **Orchestration reads top-to-bottom.** Anyone opening `pipeline.py` sees the phase order as straight-line code.
+
+A `Pipeline` class would be appropriate if the orchestrator grew multi-run state (e.g., incremental mode with diffs between runs), mutable shared caches across invocations, or enough methods to justify a namespace. None of those exist today.
+
+## Future Per-Type Extensions
+
+The next planned round introduces per-type rules for filter/score/dedup. This spec intentionally does **not** preemptively convert `filter.py`, `score.py`, and `dedup.py` into folders, because:
+
+- Today each is a single small module with one shared rule. Creating a folder-for-one-file is speculative abstraction.
+- The right folder shape depends on what the per-type rules look like (do types override the full rule, compose additional predicates, supply different weights, or something else). That shape is best decided with concrete per-type rules in hand.
+
+**Reference shape for per-type extension:** `identify/` and `validate/`.
+
+Both use the same pattern:
+- One module per type (`identify/skill.py`, `validate/skill.py`, …)
+- A registry dict keyed by `AgentExtensionType` (`IDENTIFIERS`, `_VALIDATORS`)
+- A base module holding shared types and the dispatcher
+- `__init__.py` exports the public entrypoint
+
+When per-type filtering is designed, `filter.py` should be converted to `filter/` following this shape. Same for scoring and dedup if they evolve per-type.
+
+**What this spec guarantees** for the future conversion: when `filter.py` or `score.py` becomes a folder, no other module will need its imports updated. This works because every public stage entrypoint is imported by its module name (`from agent_tool_hub.filter import filter_items`), and Python treats `filter.py` and `filter/__init__.py` identically at the import path level. The folder's `__init__.py` must re-export the same name (`filter_items`, `score_items`, etc.). This is already the pattern used by `validate/` in this spec and by `fetch/`, `identify/`, `enrich/`, and `utils/`.
 
 ## Design Decisions
 
@@ -163,10 +282,11 @@ This design is intentionally amenable to a step-by-step implementation plan:
 3. Create `identify/` by renaming `identifiers/` and moving `identify.py` to `identify/runner.py`.
 4. Create `enrich/` by splitting `content/enrich.py` into `frontmatter.py` + `readme.py`, and moving the two enrich functions out of `pipeline.py`.
 5. Create `writer.py` by moving `pipeline._write_catalog`.
-6. Rename model fields (`extra` → `validation_errors`, `version` → `generated_on`).
-7. Update `pipeline.py` to import from the new locations; verify it reads as pure orchestration.
-8. Update all tests' imports and field references.
-9. Delete now-empty `content/`.
-10. Run full test suite; run the pipeline end-to-end against a small seed subset to confirm no behavior drift.
+6. Split `validate.py` into `validate/` folder (one file per type, registry in `__init__.py`, dispatcher in `base.py`).
+7. Rename model fields (`extra` → `validation_errors`, `version` → `generated_on`).
+8. Refactor `pipeline.py` into `build_types` + `_build_type_catalog` (see "Orchestration shape"); add `gh: GitHubClient | None = None` test seam.
+9. Update all tests' imports and field references; rename `tests/test_content_awesome.py` → `tests/test_fetch_awesome.py`.
+10. Delete now-empty `content/`.
+11. Run full test suite; run the pipeline end-to-end against a small seed subset to confirm no behavior drift.
 
 Each step is independently testable and revertable.
