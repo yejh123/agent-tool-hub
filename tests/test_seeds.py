@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 
 from agent_tool_hub.models import AgentExtensionType
-from agent_tool_hub.seeds import load_seeds, collect_awesome_repo_slugs
+from agent_tool_hub.seeds import collect_awesome_repo_slugs, load_seeds
 
 
 def _write(tmp_path: Path, content: str) -> Path:
