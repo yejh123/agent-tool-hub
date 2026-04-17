@@ -1,5 +1,6 @@
+from agent_tool_hub.score import score_items
+
 from agent_tool_hub.models import AgentExtensionItem, AgentExtensionType
-from agent_tool_hub.scorer import score_items
 
 
 def _make_item(

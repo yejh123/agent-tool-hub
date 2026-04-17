@@ -7,14 +7,14 @@ import httpx
 
 from agent_tool_hub.checkpoint import PipelineCheckpoint
 from agent_tool_hub.config import DEFAULT_CACHE_TTL_HOURS, DEFAULT_SHARED_CACHE_SUBDIR
-from agent_tool_hub.content.awesome import (
+from agent_tool_hub.content.fetch_readmes import (
     AwesomeLink,
     extract_links_from_readmes,
     fetch_awesome_readmes,
     save_links,
 )
-from agent_tool_hub.content.repos import fetch_repo_metadata
-from agent_tool_hub.content.trees import fetch_repo_trees
+from agent_tool_hub.content.fetch_repos import fetch_repo_metadata
+from agent_tool_hub.content.fetch_trees import fetch_repo_trees
 from agent_tool_hub.github_client import GitHubClient
 from agent_tool_hub.models import AgentExtensionType, RepoMetadata
 from agent_tool_hub.seeds import Seeds, union_awesome_repos

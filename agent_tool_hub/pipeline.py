@@ -17,7 +17,7 @@ from agent_tool_hub.config import (
     DEFAULT_SEEDS_PATH,
 )
 from agent_tool_hub.content import ContentFetcher, SharedCache
-from agent_tool_hub.content.frontmatter import enrich_item_descriptions
+from agent_tool_hub.content.enrich import enrich_item_descriptions
 from agent_tool_hub.dedup import deduplicate
 from agent_tool_hub.filter import filter_items
 from agent_tool_hub.github_client import GitHubClient, resolve_token
@@ -33,7 +33,7 @@ from agent_tool_hub.models import (
     CatalogOutput,
     RepoMetadata,
 )
-from agent_tool_hub.scorer import score_items
+from agent_tool_hub.score import score_items
 from agent_tool_hub.seeds import Seeds, load_seeds
 from agent_tool_hub.utils import get_logger
 

@@ -1,4 +1,4 @@
-from agent_tool_hub.content.awesome import extract_github_links, extract_links_from_readmes
+from agent_tool_hub.content.fetch_readmes import extract_github_links, extract_links_from_readmes
 
 
 def test_extract_plain_repo_link():
