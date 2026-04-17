@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 
 from agent_tool_hub.models import AgentExtensionType
-from agent_tool_hub.seeds import load_seeds, union_awesome_repos
+from agent_tool_hub.seeds import load_seeds, collect_awesome_repo_slugs
 
 
 def _write(tmp_path: Path, content: str) -> Path:
@@ -79,7 +79,7 @@ def test_load_seeds_raises_on_missing_file(tmp_path):
         load_seeds(tmp_path / "does-not-exist.yaml")
 
 
-def test_union_awesome_repos_dedups_across_types(tmp_path):
+def test_collect_awesome_repo_slugs_dedups_across_types(tmp_path):
     path = _write(
         tmp_path,
         """
@@ -92,7 +92,7 @@ subagent:
 """,
     )
     seeds = load_seeds(path)
-    union = union_awesome_repos(
+    union = collect_awesome_repo_slugs(
         seeds=seeds,
         types=[AgentExtensionType.SKILL, AgentExtensionType.SUBAGENT],
     )
@@ -100,7 +100,7 @@ subagent:
     assert union == ["a/awesome", "b/skills", "c/agents"]
 
 
-def test_union_awesome_repos_respects_type_subset(tmp_path):
+def test_collect_awesome_repo_slugs_respects_type_subset(tmp_path):
     path = _write(
         tmp_path,
         """
@@ -111,7 +111,7 @@ subagent:
 """,
     )
     seeds = load_seeds(path)
-    union = union_awesome_repos(seeds=seeds, types=[AgentExtensionType.SKILL])
+    union = collect_awesome_repo_slugs(seeds=seeds, types=[AgentExtensionType.SKILL])
     assert union == ["a/b"]
 
 

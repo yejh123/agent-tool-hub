@@ -24,7 +24,7 @@ from agent_tool_hub.config import (
     PipelineConfig,
 )
 from agent_tool_hub.models import AgentExtensionItem, AgentExtensionType
-from agent_tool_hub.pipeline import build_types
+from agent_tool_hub.pipeline import build_catalogs
 from agent_tool_hub.utils.logging import setup_logging
 
 BUILDABLE_TYPES: list[AgentExtensionType] = list(AgentExtensionType)
@@ -94,7 +94,7 @@ def _stat_line(label: str, count: int, total: int) -> str:
     return f"    {label:<30} {count:>5} / {total}  {_pct(count, total)}"
 
 
-def _print_stats(
+def _print_type_stats(
     item_type: AgentExtensionType,
     items: list[AgentExtensionItem],
 ) -> None:
@@ -167,7 +167,7 @@ def main() -> None:
 @main.command("build")
 @click.argument("item_type", type=click.Choice(TYPE_CHOICES, case_sensitive=False))
 @_shared_options
-def build_cmd(
+def build_catalog_cmd(
     item_type: str,
     output_dir: Path,
     seeds: Path,
@@ -187,14 +187,14 @@ def build_cmd(
         ttl_hours=cache_ttl,
         no_cache=no_cache,
     )
-    results = asyncio.run(build_types(types=[selected], config=config))
+    results = asyncio.run(build_catalogs(types=[selected], config=config))
     if stats:
-        _print_stats(selected, results.get(selected, []))
+        _print_type_stats(selected, results.get(selected, []))
 
 
 @main.command("build-all")
 @_shared_options
-def build_all_cmd(
+def build_all_catalogs_cmd(
     output_dir: Path,
     seeds: Path,
     cache_dir: Path,
@@ -212,10 +212,10 @@ def build_all_cmd(
         ttl_hours=cache_ttl,
         no_cache=no_cache,
     )
-    results = asyncio.run(build_types(types=BUILDABLE_TYPES, config=config))
+    results = asyncio.run(build_catalogs(types=BUILDABLE_TYPES, config=config))
     if stats:
         for t in BUILDABLE_TYPES:
-            _print_stats(t, results.get(t, []))
+            _print_type_stats(t, results.get(t, []))
 
 
 @main.command("stats")
@@ -235,7 +235,7 @@ def stats_cmd(item_type: str, output_dir: Path) -> None:
         raise click.ClickException(f"Catalog not found: {catalog_path}")
     data = json.loads(catalog_path.read_text(encoding="utf-8"))
     items = [AgentExtensionItem.model_validate(raw) for raw in data.get("items", [])]
-    _print_stats(selected, items)
+    _print_type_stats(selected, items)
 
 
 if __name__ == "__main__":

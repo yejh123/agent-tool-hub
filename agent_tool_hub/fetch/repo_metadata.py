@@ -19,9 +19,9 @@ _DEAD_LINKS_PHASE = "dead_links"
 
 
 def _api_response_to_metadata(parsed: dict, default_branch: str = "main") -> RepoMetadata:
-    """Convert ``GitHubClient.parse_repo_data`` output into a RepoMetadata.
+    """Convert ``GitHubClient.parse_repo_response`` output into a RepoMetadata.
 
-    ``parse_repo_data`` returns a flat dict; we re-shape fields to match
+    ``parse_repo_response`` returns a flat dict; we re-shape fields to match
     the Pydantic model and preserve the default branch.
     """
     return RepoMetadata(
@@ -106,8 +106,8 @@ async def fetch_repo_metadata(
         if raw is None:
             return slug, None, "fetch_returned_none"
         # Need default_branch from raw response — refetch full JSON via get
-        # since parse_repo_data does not preserve it. We already have the
-        # parsed dict; branch comes through by extending parse_repo_data
+        # since parse_repo_response does not preserve it. We already have the
+        # parsed dict; branch comes through by extending parse_repo_response
         # output in a follow-up, but for now default to "main".
         return slug, raw, None
 

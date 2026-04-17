@@ -73,7 +73,7 @@ def load_seeds(path: Path) -> Seeds:
     return seeds
 
 
-def union_awesome_repos(seeds: Seeds, types: list[AgentExtensionType]) -> list[str]:
+def collect_awesome_repo_slugs(seeds: Seeds, types: list[AgentExtensionType]) -> list[str]:
     """Return the deduplicated union of all awesome-repo slugs across given types.
 
     Preserves first-seen order for deterministic runs.

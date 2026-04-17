@@ -55,7 +55,7 @@ class GitHubClient:
         self._search_reset: float | None = None
         self._semaphore = asyncio.Semaphore(MAX_CONCURRENT_REQUESTS)
 
-    def parse_repo_data(self, raw: dict) -> dict:
+    def parse_repo_response(self, raw: dict) -> dict:
         """Extract relevant fields from a raw GitHub repo API response."""
         license_info = raw.get("license")
         return {
@@ -166,7 +166,7 @@ class GitHubClient:
         response = await self.get(url, client=client)
         if response is None:
             return None
-        return self.parse_repo_data(response.json())
+        return self.parse_repo_response(response.json())
 
     async def fetch_tree(self, full_name: str, client: httpx.AsyncClient) -> list[dict] | None:
         """Fetch the full Git tree (recursive) for a repo's default branch."""

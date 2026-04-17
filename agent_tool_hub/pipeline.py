@@ -1,4 +1,11 @@
-"""Top-level pipeline: shared fetch → repo-first identify → per-type postprocess."""
+"""Top-level pipeline orchestration.
+
+Two functions:
+* ``build_catalogs`` runs shared fetch + identify once across all types,
+  then fans out to per-type postprocessing.
+* ``_build_catalog_for_type`` runs filter → dedup → enrich × 3 →
+  validate → score → write for one type, keyed on its own checkpoint.
+"""
 
 import httpx
 
@@ -12,6 +19,7 @@ from agent_tool_hub.enrich import (
     enrich_readme_descriptions,
 )
 from agent_tool_hub.fetch import (
+    SharedCache,
     fetch_marketplace_files,
     fetch_shared_content,
 )
@@ -20,91 +28,98 @@ from agent_tool_hub.github_client import GitHubClient, resolve_token
 from agent_tool_hub.identify import identify_all_items, validate_seed_coverage
 from agent_tool_hub.models import AgentExtensionItem, AgentExtensionType
 from agent_tool_hub.score import score_items
-from agent_tool_hub.seeds import Seeds, load_seeds
+from agent_tool_hub.seeds import load_seeds
 from agent_tool_hub.utils.logging import get_logger
 from agent_tool_hub.validate import validate_items
 
 logger = get_logger(__name__)
 
 
-async def build_types(
-    types: list[AgentExtensionType], config: PipelineConfig | None = None
+async def build_catalogs(
+    types: list[AgentExtensionType],
+    config: PipelineConfig | None = None,
+    gh: GitHubClient | None = None,
 ) -> dict[AgentExtensionType, list[AgentExtensionItem]]:
-    """Build catalogs for every requested type.
-
-    Runs the shared fetch layer once, identifies all items across all
-    repos with all 6 identifiers, then fans out to per-type postprocessing.
+    """Top-level controller. Runs shared fetch + identify once across all
+    types, then fans out to per-type postprocessing.
     """
     if config is None:
         config = PipelineConfig()
+    if gh is None:
+        gh = GitHubClient(token=resolve_token())
 
-    seeds: Seeds = load_seeds(path=config.seeds_path)
-
-    token = resolve_token()
-    gh = GitHubClient(token=token)
+    seeds = load_seeds(path=config.seeds_path)
 
     async with httpx.AsyncClient() as client:
-        # Phase 1: Shared fetch (runs once for all types)
         shared = await fetch_shared_content(
             gh=gh, client=client, config=config, seeds=seeds, types=types
         )
-
-        # Phase 2: Marketplace files (plugin-specific extra fetch)
-        need_marketplace = AgentExtensionType.PLUGIN in types
         marketplace_cache: dict[str, dict[str, str]] = (
             await fetch_marketplace_files(shared=shared, gh=gh, client=client)
-            if need_marketplace
+            if AgentExtensionType.PLUGIN in types
             else {}
         )
-
-        # Phase 3: Identification (all 6 identifiers on every repo)
         all_items = identify_all_items(
             shared=shared, seeds=seeds, types=types, marketplace_cache=marketplace_cache
         )
         validate_seed_coverage(seeds=seeds, items=all_items, types=types)
 
-        # Phase 4: Per-type postprocessing (filter → dedup → enrich → score → write)
         catalogs: dict[AgentExtensionType, list[AgentExtensionItem]] = {}
         for item_type in types:
-            type_checkpoint = PipelineCheckpoint(
-                cache_dir=config.cache_dir / item_type.value, ttl_hours=config.ttl_hours
-            )
-            type_checkpoint.cleanup_stale_tmp_files()
-
-            type_items = [i for i in all_items if i.item_type == item_type]
-            type_checkpoint.save(phase="01_identified", data=[i.model_dump() for i in type_items])
-            logger.info(f"[{item_type.value}] identified {len(type_items)} raw items")
-
-            type_items = filter_items(type_items)
-            type_items = deduplicate(type_items)
-
-            if config.enrich_descriptions:
-                type_items = await enrich_item_descriptions(
-                    items=type_items,
-                    repos=shared.repos,
-                    gh=gh,
-                    client=client,
-                    checkpoint=type_checkpoint,
-                )
-
-            type_items = await enrich_github_counts(
-                items=type_items, gh=gh, client=client, checkpoint=type_checkpoint
-            )
-            type_items = await enrich_readme_descriptions(
-                items=type_items,
-                repos=shared.repos,
+            items_of_type = [i for i in all_items if i.item_type == item_type]
+            catalogs[item_type] = await _build_catalog_for_type(
+                item_type=item_type,
+                items=items_of_type,
+                shared=shared,
                 gh=gh,
                 client=client,
-                checkpoint=type_checkpoint,
+                config=config,
             )
-
-            type_items = validate_items(items=type_items)
-
-            type_items = score_items(type_items)
-            type_items.sort(key=lambda i: i.quality_score, reverse=True)
-            type_checkpoint.save(phase="05_scored", data=[i.model_dump() for i in type_items])
-
-            write_catalog(item_type=item_type, items=type_items, output_dir=config.output_dir)
-            catalogs[item_type] = type_items
-
     return catalogs
+
+
+async def _build_catalog_for_type(
+    item_type: AgentExtensionType,
+    items: list[AgentExtensionItem],
+    shared: SharedCache,
+    gh: GitHubClient,
+    client: httpx.AsyncClient,
+    config: PipelineConfig,
+) -> list[AgentExtensionItem]:
+    """Per-type pipeline: filter → dedup → enrich × 3 → validate → score → write."""
+    checkpoint = PipelineCheckpoint(
+        cache_dir=config.cache_dir / item_type.value, ttl_hours=config.ttl_hours
+    )
+    checkpoint.cleanup_stale_tmp_files()
+
+    checkpoint.save(phase="01_identified", data=[i.model_dump() for i in items])
+    logger.info(f"[{item_type.value}] identified {len(items)} raw items")
+
+    items = filter_items(items)
+    items = deduplicate(items)
+
+    if config.enrich_descriptions:
+        items = await enrich_item_descriptions(
+            items=items,
+            repos=shared.repos,
+            gh=gh,
+            client=client,
+            checkpoint=checkpoint,
+        )
+    items = await enrich_github_counts(
+        items=items, gh=gh, client=client, checkpoint=checkpoint
+    )
+    items = await enrich_readme_descriptions(
+        items=items,
+        repos=shared.repos,
+        gh=gh,
+        client=client,
+        checkpoint=checkpoint,
+    )
+    items = validate_items(items=items)
+    items = score_items(items)
+    items.sort(key=lambda i: i.quality_score, reverse=True)
+    checkpoint.save(phase="05_scored", data=[i.model_dump() for i in items])
+
+    write_catalog(item_type=item_type, items=items, output_dir=config.output_dir)
+    return items

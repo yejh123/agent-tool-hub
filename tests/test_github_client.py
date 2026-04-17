@@ -13,7 +13,7 @@ def test_client_headers(client: GitHubClient):
     assert "Accept" in client.headers
 
 
-def test_parse_repo_data(client: GitHubClient):
+def test_parse_repo_response(client: GitHubClient):
     raw = {
         "full_name": "owner/repo",
         "name": "repo",
@@ -28,7 +28,7 @@ def test_parse_repo_data(client: GitHubClient):
         "created_at": "2025-01-15T00:00:00Z",
         "owner": {"login": "owner", "type": "Organization"},
     }
-    repo = client.parse_repo_data(raw)
+    repo = client.parse_repo_response(raw)
     assert repo["full_name"] == "owner/repo"
     assert repo["stars"] == 100
     assert repo["license"] == "MIT"
@@ -36,7 +36,7 @@ def test_parse_repo_data(client: GitHubClient):
     assert repo["created_at"] == "2025-01-15T00:00:00Z"
 
 
-def test_parse_repo_data_no_license(client: GitHubClient):
+def test_parse_repo_response_no_license(client: GitHubClient):
     raw = {
         "full_name": "owner/repo",
         "name": "repo",
@@ -51,7 +51,7 @@ def test_parse_repo_data_no_license(client: GitHubClient):
         "created_at": None,
         "owner": {"login": "owner", "type": "User"},
     }
-    repo = client.parse_repo_data(raw)
+    repo = client.parse_repo_response(raw)
     assert repo["license"] is None
     assert repo["description"] == ""
     assert repo["created_at"] is None

@@ -14,7 +14,7 @@ from agent_tool_hub.fetch.repo_trees import fetch_repo_trees
 from agent_tool_hub.fetch.shared_cache import SharedCache
 from agent_tool_hub.github_client import GitHubClient
 from agent_tool_hub.models import AgentExtensionType
-from agent_tool_hub.seeds import Seeds, union_awesome_repos
+from agent_tool_hub.seeds import Seeds, collect_awesome_repo_slugs
 from agent_tool_hub.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -34,7 +34,7 @@ async def fetch_shared_content(
     )
     checkpoint.cleanup_stale_tmp_files()
 
-    awesome_slugs = union_awesome_repos(seeds=seeds, types=types)
+    awesome_slugs = collect_awesome_repo_slugs(seeds=seeds, types=types)
     logger.info(
         f"Shared layer: {len(awesome_slugs)} awesome repos across {len(types)} types"
     )
