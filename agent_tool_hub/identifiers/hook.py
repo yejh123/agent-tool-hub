@@ -1,21 +1,43 @@
-"""HOOK identifier: repo-level detection only (spec §7.3.4)."""
+"""HOOK identifier: tree-based path scanning + keyword fallback."""
 
-from agent_tool_hub.config import HOOK_KEYWORDS
-from agent_tool_hub.identifiers.base import IdentifiedItem
+import re
+
+from agent_tool_hub.config import HOOK_KEYWORDS, HOOK_MANIFEST_RE
+from agent_tool_hub.identifiers.base import IdentifiedItem, within_subpath
 from agent_tool_hub.models import RepoMetadata
 
+_HOOK_RE = re.compile(HOOK_MANIFEST_RE, re.IGNORECASE)
 
-def identify(tree: list[dict], repo: RepoMetadata, subpath: str | None) -> list[IdentifiedItem]:
-    """Emit a single repo-level item when name/description/topics mention hooks.
 
-    Per the Claude Code docs, hook *configurations* live inside
-    ``settings.json`` or a plugin's ``hooks/hooks.json`` — there is no
-    standalone per-file hook item. Returning one repo-level entry per
-    hook-themed repo avoids drowning in noise while still surfacing the
-    set of hook-focused repos.
-    """
-    if subpath is not None:
-        return []
+def _scan_tree(
+    tree: list[dict], subpath: str | None,
+) -> list[IdentifiedItem]:
+    """Find hooks/hooks.json files in the tree and emit per-directory items."""
+    found: list[IdentifiedItem] = []
+    seen_dirs: set[str] = set()
+    for entry in tree:
+        path = entry.get("path", "")
+        if not within_subpath(path=path, subpath=subpath):
+            continue
+        if not _HOOK_RE.match(path):
+            continue
+        parent_dir = str(path).rsplit("/", maxsplit=1)[0]
+        if parent_dir in seen_dirs:
+            continue
+        seen_dirs.add(parent_dir)
+        hook_name = parent_dir.split("/")[-1] if "/" in parent_dir else parent_dir
+        found.append(
+            IdentifiedItem(
+                path_in_repo=parent_dir,
+                name=hook_name,
+                description=f"Hook configuration at {parent_dir}",
+            )
+        )
+    return found
+
+
+def _keyword_fallback(repo: RepoMetadata) -> list[IdentifiedItem]:
+    """Emit a single repo-level item when name/description/topics mention hooks."""
     haystack = " ".join(
         [repo.name or "", repo.description or "", " ".join(repo.topics or [])]
     ).lower()
@@ -24,3 +46,21 @@ def identify(tree: list[dict], repo: RepoMetadata, subpath: str | None) -> list[
     name = repo.name or repo.full_name.split("/")[-1]
     desc = repo.description or f"{name} hooks repo"
     return [IdentifiedItem(path_in_repo=None, name=name, description=desc)]
+
+
+def identify(
+    tree: list[dict], repo: RepoMetadata, subpath: str | None,
+) -> list[IdentifiedItem]:
+    """Detect hooks via tree scanning with keyword fallback.
+
+    1. Scan tree for hooks/hooks.json paths → per-directory items
+    2. If tree scan found items, return them (suppresses keyword fallback)
+    3. Otherwise, fall back to keyword detection on repo metadata
+    4. Keyword fallback only fires when subpath is None (repo-level)
+    """
+    tree_items = _scan_tree(tree=tree, subpath=subpath)
+    if tree_items:
+        return tree_items
+    if subpath is not None:
+        return []
+    return _keyword_fallback(repo=repo)
