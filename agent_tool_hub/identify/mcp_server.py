@@ -18,7 +18,7 @@ from agent_tool_hub.config import (
     MCP_SIGNAL_KEYWORDS,
     MCP_SKIP_TREE_PREFIXES,
 )
-from agent_tool_hub.identifiers.base import IdentifiedItem
+from agent_tool_hub.identify.base import IdentifiedItem
 from agent_tool_hub.models import RepoMetadata
 
 _MANIFEST_RE = re.compile(MCP_SERVER_MANIFEST_RE)

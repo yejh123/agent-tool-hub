@@ -3,7 +3,7 @@
 import re
 
 from agent_tool_hub.config import SKILL_PATH_RE
-from agent_tool_hub.identifiers.base import IdentifiedItem, within_subpath
+from agent_tool_hub.identify.base import IdentifiedItem, within_subpath
 from agent_tool_hub.models import RepoMetadata
 
 _SKILL_RE = re.compile(SKILL_PATH_RE, re.IGNORECASE)

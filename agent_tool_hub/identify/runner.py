@@ -1,9 +1,9 @@
 """Repo-level identification: run all identifiers on one repo."""
 
 from agent_tool_hub.fetch.shared_cache import SharedCache
-from agent_tool_hub.identifiers import IDENTIFIERS
-from agent_tool_hub.identifiers.base import IdentifiedItem, build_item_id
-from agent_tool_hub.identifiers.plugin import identify_with_marketplace
+from agent_tool_hub.identify import IDENTIFIERS
+from agent_tool_hub.identify.base import IdentifiedItem, build_item_id
+from agent_tool_hub.identify.plugin import identify_with_marketplace
 from agent_tool_hub.models import AgentExtensionItem, AgentExtensionType, RepoMetadata
 from agent_tool_hub.seeds import Seeds
 from agent_tool_hub.utils.logging import get_logger
@@ -18,7 +18,7 @@ def _source_url(repo: RepoMetadata, path: str | None) -> str:
     return f"{repo.html_url}/tree/{repo.default_branch}/{path}"
 
 
-def _to_agent_item(
+def _identified_to_agent_item(
     item_type: AgentExtensionType,
     identified: IdentifiedItem,
     repo: RepoMetadata,
@@ -50,7 +50,7 @@ def _to_agent_item(
     )
 
 
-def identify_repo(
+def identify_repo_items(
     repo: RepoMetadata,
     tree: list[dict],
     subpath: str | None,
@@ -80,7 +80,7 @@ def identify_repo(
             continue
         for identified in identified_items:
             items.append(
-                _to_agent_item(
+                _identified_to_agent_item(
                     item_type=item_type,
                     identified=identified,
                     repo=repo,
@@ -90,17 +90,17 @@ def identify_repo(
     return items
 
 
-def identify_all(
+def identify_all_items(
     shared: SharedCache,
     seeds: Seeds,
     types: list[AgentExtensionType],
     marketplace_cache: dict[str, dict[str, str]],
 ) -> list[AgentExtensionItem]:
-    """Build deduplicated (repo, subpath) pairs, run identify_repo on each.
+    """Build deduplicated (repo, subpath) pairs, run identify_repo_items on each.
 
     Iterates all seeds across requested types in YAML order.
     For each seed slug, collects direct repos and awesome-linked repos.
-    Each unique (repo_full_name, subpath) combo gets one identify_repo call.
+    Each unique (repo_full_name, subpath) combo gets one identify_repo_items call.
     The identified_from field records the first seed slug that linked to it.
     """
     # Track (repo_full_name, subpath) pairs to avoid re-scanning a repo+subpath
@@ -117,7 +117,7 @@ def identify_all(
                 if key not in seen_keys:
                     seen_keys.add(key)
                     all_items.extend(
-                        identify_repo(
+                        identify_repo_items(
                             repo=repo,
                             tree=shared.trees.get(slug, []),
                             subpath=None,
@@ -138,7 +138,7 @@ def identify_all(
                     continue
                 seen_keys.add(key)
                 all_items.extend(
-                    identify_repo(
+                    identify_repo_items(
                         repo=linked_repo,
                         tree=shared.trees.get(target, []),
                         subpath=subpath,

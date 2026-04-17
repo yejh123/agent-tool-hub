@@ -1,6 +1,6 @@
 import json
 
-from agent_tool_hub.identifiers.plugin import (
+from agent_tool_hub.identify.plugin import (
     find_manifest_directories,
     find_marketplace_paths,
     identify,

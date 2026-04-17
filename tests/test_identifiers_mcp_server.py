@@ -1,6 +1,6 @@
 """Tests for the MCP server identifier (rejection gate + 3-path detection)."""
 
-from agent_tool_hub.identifiers.mcp_server import identify
+from agent_tool_hub.identify.mcp_server import identify
 from agent_tool_hub.models import RepoMetadata
 
 

@@ -1,4 +1,4 @@
-from agent_tool_hub.identifiers.command import identify
+from agent_tool_hub.identify.command import identify
 from agent_tool_hub.models import RepoMetadata
 
 

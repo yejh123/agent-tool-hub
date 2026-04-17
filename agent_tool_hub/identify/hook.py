@@ -3,7 +3,7 @@
 import re
 
 from agent_tool_hub.config import HOOK_KEYWORDS, HOOK_MANIFEST_RE
-from agent_tool_hub.identifiers.base import IdentifiedItem, within_subpath
+from agent_tool_hub.identify.base import IdentifiedItem, within_subpath
 from agent_tool_hub.models import RepoMetadata
 
 _HOOK_RE = re.compile(HOOK_MANIFEST_RE, re.IGNORECASE)

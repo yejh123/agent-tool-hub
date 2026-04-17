@@ -1,14 +1,13 @@
 """Tests for agent_tool_hub.identify."""
 
 from agent_tool_hub.fetch.shared_cache import SharedCache
-from agent_tool_hub.identifiers.base import IdentifiedItem
 from agent_tool_hub.identify import (
-    _source_url,
-    _to_agent_item,
-    identify_all,
-    identify_repo,
+    identify_all_items,
+    identify_repo_items,
     validate_seed_coverage,
 )
+from agent_tool_hub.identify.base import IdentifiedItem
+from agent_tool_hub.identify.runner import _identified_to_agent_item, _source_url
 from agent_tool_hub.models import AgentExtensionItem, AgentExtensionType, RepoMetadata
 from agent_tool_hub.seeds import Seeds
 
@@ -67,7 +66,7 @@ def test_to_agent_item_builds_correct_fields():
         name="foo",
         description="A skill",
     )
-    item = _to_agent_item(
+    item = _identified_to_agent_item(
         item_type=AgentExtensionType.SKILL,
         identified=identified,
         repo=repo,
@@ -83,7 +82,7 @@ def test_to_agent_item_builds_correct_fields():
 def test_identify_repo_finds_skills():
     repo = _repo()
     tree = _tree(["skills/my-skill/SKILL.md", "README.md"])
-    items = identify_repo(
+    items = identify_repo_items(
         repo=repo,
         tree=tree,
         subpath=None,
@@ -99,7 +98,7 @@ def test_identify_repo_runs_all_identifiers():
     """A repo with skills and hooks should produce items for both types."""
     repo = _repo(name="my-hooks", description="hooks collection")
     tree = _tree(["skills/s1/SKILL.md", "agents/a1.md"])
-    items = identify_repo(
+    items = identify_repo_items(
         repo=repo,
         tree=tree,
         subpath=None,
@@ -119,7 +118,7 @@ def test_identify_repo_isolates_per_repo_failures(caplog):
     repo = _repo()
     tree = _tree(["skills/s1/SKILL.md"])
     # This should not crash — all identifiers are safe on normal input
-    items = identify_repo(
+    items = identify_repo_items(
         repo=repo,
         tree=tree,
         subpath=None,
@@ -154,7 +153,7 @@ def test_identify_all_deduplicates_repo_subpath():
         AgentExtensionType.SKILL: ["owner/skills-repo"],
         AgentExtensionType.HOOK: ["owner/skills-repo"],
     }
-    items = identify_all(
+    items = identify_all_items(
         shared=shared,
         seeds=seeds,
         types=[AgentExtensionType.SKILL, AgentExtensionType.HOOK],
@@ -187,7 +186,7 @@ def test_identify_all_includes_awesome_links():
     seeds: Seeds = {
         AgentExtensionType.SKILL: ["user/awesome-list"],
     }
-    items = identify_all(
+    items = identify_all_items(
         shared=shared,
         seeds=seeds,
         types=[AgentExtensionType.SKILL],

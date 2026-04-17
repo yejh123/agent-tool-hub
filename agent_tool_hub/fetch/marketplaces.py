@@ -7,7 +7,7 @@ from tqdm import tqdm
 
 from agent_tool_hub.fetch.shared_cache import SharedCache
 from agent_tool_hub.github_client import GitHubClient
-from agent_tool_hub.identifiers.plugin import find_marketplace_paths
+from agent_tool_hub.identify.plugin import find_marketplace_paths
 from agent_tool_hub.utils.logging import get_logger
 
 logger = get_logger(__name__)

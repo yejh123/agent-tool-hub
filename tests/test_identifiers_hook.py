@@ -1,7 +1,7 @@
 import re
 
 from agent_tool_hub.config import HOOK_MANIFEST_RE
-from agent_tool_hub.identifiers.hook import identify
+from agent_tool_hub.identify.hook import identify
 from agent_tool_hub.models import RepoMetadata
 
 

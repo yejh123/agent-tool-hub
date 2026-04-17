@@ -1,19 +1,18 @@
-"""COMMAND identifier: ``commands?/<name>.md`` files."""
+"""SUBAGENT identifier: ``agents?/<name>.md`` files."""
 
 import re
 
-from agent_tool_hub.config import COMMAND_PATH_RE, IDENTIFIER_EXCLUDED_NAMES
-from agent_tool_hub.identifiers.base import IdentifiedItem, within_subpath
+from agent_tool_hub.config import IDENTIFIER_EXCLUDED_NAMES, SUBAGENT_PATH_RE
+from agent_tool_hub.identify.base import IdentifiedItem, within_subpath
 from agent_tool_hub.models import RepoMetadata
 
-_COMMAND_RE = re.compile(COMMAND_PATH_RE, re.IGNORECASE)
+_SUBAGENT_RE = re.compile(SUBAGENT_PATH_RE, re.IGNORECASE)
 
 
 def identify(tree: list[dict], repo: RepoMetadata, subpath: str | None) -> list[IdentifiedItem]:
-    """Return one item per ``commands?/<name>.md`` file.
+    """Return one item per ``agents?/<name>.md`` file.
 
-    Excludes meta files (README, AGENTS, LICENSE, etc.) by name so we
-    don't pick up ``commands/README.md``.
+    Excludes meta files (README, AGENTS, CONTRIBUTING, LICENSE) by name.
     """
     seen: set[str] = set()
     out: list[IdentifiedItem] = []
@@ -21,7 +20,7 @@ def identify(tree: list[dict], repo: RepoMetadata, subpath: str | None) -> list[
         path = entry.get("path", "")
         if not within_subpath(path=path, subpath=subpath):
             continue
-        match = _COMMAND_RE.match(path)
+        match = _SUBAGENT_RE.match(path)
         if not match:
             continue
         name = match.group(1)
@@ -30,6 +29,6 @@ def identify(tree: list[dict], repo: RepoMetadata, subpath: str | None) -> list[
         if path in seen:
             continue
         seen.add(path)
-        desc = repo.description or f"/{name} command from {repo.full_name}"
+        desc = repo.description or f"{name} subagent from {repo.full_name}"
         out.append(IdentifiedItem(path_in_repo=path, name=name, description=desc))
     return out

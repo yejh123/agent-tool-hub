@@ -21,7 +21,7 @@ from agent_tool_hub.fetch import (
 )
 from agent_tool_hub.filter import filter_items
 from agent_tool_hub.github_client import GitHubClient, resolve_token
-from agent_tool_hub.identify import identify_all, validate_seed_coverage
+from agent_tool_hub.identify import identify_all_items, validate_seed_coverage
 from agent_tool_hub.models import (
     AgentExtensionItem,
     AgentExtensionType,
@@ -212,7 +212,7 @@ async def build_types(
         )
 
         # Phase 3: Identification (all 6 identifiers on every repo)
-        all_items = identify_all(
+        all_items = identify_all_items(
             shared=shared, seeds=seeds, types=types, marketplace_cache=marketplace_cache
         )
         validate_seed_coverage(seeds=seeds, items=all_items, types=types)

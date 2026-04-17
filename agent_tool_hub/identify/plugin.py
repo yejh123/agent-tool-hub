@@ -19,7 +19,7 @@ from agent_tool_hub.config import (
     PLUGIN_KEYWORDS,
     PLUGIN_MANIFEST_PATH_RE,
 )
-from agent_tool_hub.identifiers.base import IdentifiedItem, within_subpath
+from agent_tool_hub.identify.base import IdentifiedItem, within_subpath
 from agent_tool_hub.models import RepoMetadata
 from agent_tool_hub.utils.logging import get_logger
 
