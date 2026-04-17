@@ -5,7 +5,7 @@ import os
 import re
 import subprocess
 import time
-from urllib.parse import quote_plus
+from urllib.parse import quote
 
 import httpx
 
@@ -15,11 +15,8 @@ from agent_tool_hub.config import (
     DEFAULT_RETRY_AFTER_SECONDS,
     GITHUB_API_VERSION,
     MAX_CONCURRENT_REQUESTS,
-    MAX_PAGES_PER_QUERY,
     MAX_RETRIES,
     REQUEST_TIMEOUT_SECONDS,
-    SEARCH_DELAY_SECONDS,
-    SEARCH_PER_PAGE,
     SEARCH_RATE_LIMIT_BUFFER,
 )
 from agent_tool_hub.utils import get_logger
@@ -57,14 +54,6 @@ class GitHubClient:
         self._search_remaining: int | None = None
         self._search_reset: float | None = None
         self._semaphore = asyncio.Semaphore(MAX_CONCURRENT_REQUESTS)
-
-    def build_search_url(self, query: str, page: int = 1) -> str:
-        """Build a GitHub search/repositories URL."""
-        encoded = quote_plus(query)
-        return (
-            f"{API_BASE}/search/repositories"
-            f"?q={encoded}&per_page={SEARCH_PER_PAGE}&page={page}&sort=stars&order=desc"
-        )
 
     def parse_repo_data(self, raw: dict) -> dict:
         """Extract relevant fields from a raw GitHub repo API response."""
@@ -171,25 +160,6 @@ class GitHubClient:
                     return None
             return None
 
-    async def search_repos(self, query: str, client: httpx.AsyncClient) -> list[dict]:
-        """Search GitHub repos. Returns parsed repo dicts across all pages."""
-        all_repos = []
-        for page in range(1, MAX_PAGES_PER_QUERY + 1):
-            url = self.build_search_url(query=query, page=page)
-            response = await self.get(url, client=client, is_search=True)
-            if response is None:
-                break
-            search_json = response.json()
-            items = search_json.get("items", [])
-            if not items:
-                break
-            for raw in items:
-                all_repos.append(self.parse_repo_data(raw))
-            if len(items) < SEARCH_PER_PAGE:
-                break
-            await asyncio.sleep(SEARCH_DELAY_SECONDS)
-        return all_repos
-
     async def fetch_repo(self, full_name: str, client: httpx.AsyncClient) -> dict | None:
         """Fetch a single repo's metadata."""
         url = f"{API_BASE}/repos/{full_name}"
@@ -233,8 +203,6 @@ class GitHubClient:
         Used primarily to read ``.claude-plugin/marketplace.json`` so the
         plugin identifier can expand marketplace entries.
         """
-        from urllib.parse import quote
-
         encoded = quote(path, safe="/")
         url = f"{API_BASE}/repos/{full_name}/contents/{encoded}?ref={ref}"
         async with self._semaphore:

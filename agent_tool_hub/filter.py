@@ -5,7 +5,7 @@ from agent_tool_hub.config import (
     EXCLUDED_PATH_FRAGMENTS,
     MIN_STARS,
 )
-from agent_tool_hub.models import AgentExtensionItem, RepoMetadata
+from agent_tool_hub.models import AgentExtensionItem
 from agent_tool_hub.utils import get_logger
 
 logger = get_logger(__name__)
@@ -22,23 +22,6 @@ def _is_test_fixture_path(path: str | None) -> bool:
         return False
     low = f"/{path.lower()}/"
     return any(frag in low for frag in EXCLUDED_PATH_FRAGMENTS)
-
-
-def filter_repos(repos: list[RepoMetadata]) -> list[RepoMetadata]:
-    """Drop repos that are below MIN_STARS or hit the blocklist."""
-    kept: list[RepoMetadata] = []
-    for repo in repos:
-        haystack = f"{repo.name} {repo.description}"
-        if _blocklisted_text(haystack):
-            logger.debug(f"filter_repos: blocklisted {repo.full_name}")
-            continue
-        if repo.stars < MIN_STARS:
-            logger.debug(f"filter_repos: stars={repo.stars} < {MIN_STARS} for {repo.full_name}")
-            continue
-        kept.append(repo)
-    removed = len(repos) - len(kept)
-    logger.info(f"filter_repos: {len(repos)} → {len(kept)} ({removed} dropped)")
-    return kept
 
 
 def filter_items(items: list[AgentExtensionItem]) -> list[AgentExtensionItem]:

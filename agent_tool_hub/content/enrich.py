@@ -17,7 +17,6 @@ correctly; stdlib ``json`` handles ``plugin.json``.
 import asyncio
 import json
 import re
-from pathlib import Path
 
 import httpx
 import yaml
@@ -158,8 +157,3 @@ async def enrich_item_descriptions(
             updated += 1
     logger.info(f"frontmatter: updated description on {updated}/{len(items)} items")
     return items
-
-
-def frontmatter_cache_path(cache_dir: Path) -> Path:
-    """Return the on-disk path the partial cache uses (for debugging)."""
-    return cache_dir / f"{_FRONTMATTER_PHASE}.json"

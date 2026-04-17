@@ -1,6 +1,5 @@
-from agent_tool_hub.score import score_items
-
 from agent_tool_hub.models import AgentExtensionItem, AgentExtensionType
+from agent_tool_hub.score import score_items
 
 
 def _make_item(
@@ -72,10 +71,10 @@ def test_higher_followers_higher_credibility():
     assert by_id["test:b/b:b"].scores["credibility"] > by_id["test:a/a:a"].scores["credibility"]
 
 
-def test_skill_type_scores_higher_relevance_than_repo():
+def test_skill_type_scores_higher_relevance_than_hook():
     skill = _make_item(item_type=AgentExtensionType.SKILL, item_id="test:a/a:a")
-    repo = _make_item(item_type=AgentExtensionType.REPO, item_id="test:b/b:b")
-    scored = score_items([skill, repo])
+    hook = _make_item(item_type=AgentExtensionType.HOOK, item_id="test:b/b:b")
+    scored = score_items([skill, hook])
     by_id = {i.item_id: i for i in scored}
     assert by_id["test:a/a:a"].scores["relevance"] > by_id["test:b/b:b"].scores["relevance"]
 

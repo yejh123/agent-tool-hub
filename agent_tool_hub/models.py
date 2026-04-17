@@ -13,7 +13,6 @@ class AgentExtensionType(StrEnum):
     COMMAND = "command"
     PLUGIN = "plugin"
     HOOK = "hook"
-    REPO = "repo"
     MCP_SERVER = "mcp_server"
 
 

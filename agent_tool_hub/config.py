@@ -19,7 +19,6 @@ TYPE_RELEVANCE_BONUS: dict[str, float] = {
     "plugin": 0.8,
     "hook": 0.7,
     "mcp_server": 0.8,
-    "repo": 0.5,
 }
 
 # Scorer saturation points
@@ -48,17 +47,11 @@ BATCH_SIZE = 25
 # GitHub API constants
 API_BASE = "https://api.github.com"
 GITHUB_API_VERSION = "2022-11-28"
-SEARCH_PER_PAGE = 100
 SEARCH_RATE_LIMIT_BUFFER = 2
 CORE_RATE_LIMIT_BUFFER = 50
 MAX_RETRIES = 3
 REQUEST_TIMEOUT_SECONDS = 15.0
 DEFAULT_RETRY_AFTER_SECONDS = 60
-
-# Legacy search knobs (kept because github_client.search_repos still exists
-# for ad-hoc use; the new pipeline does NOT call search)
-MAX_PAGES_PER_QUERY = 3
-SEARCH_DELAY_SECONDS = 2
 
 # URL validation segments — these must NOT appear as owner/repo
 NON_OWNER_SEGMENTS: frozenset[str] = frozenset(

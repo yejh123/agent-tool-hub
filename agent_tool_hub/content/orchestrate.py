@@ -33,24 +33,6 @@ class SharedCache:
     repos: dict[str, RepoMetadata] = field(default_factory=dict)
     trees: dict[str, list[dict]] = field(default_factory=dict)
 
-    def all_target_slugs(self) -> list[str]:
-        """Return the deduplicated universe of repos to process.
-
-        Universe = union of awesome slugs and every link pointed at by
-        those READMEs. Used both for metadata and tree fetches.
-        """
-        seen: set[str] = set()
-        out: list[str] = []
-        for slug in self.awesome_slugs:
-            if slug not in seen:
-                seen.add(slug)
-                out.append(slug)
-        for links in self.links_by_source.values():
-            for link in links:
-                if link["full_name"] not in seen:
-                    seen.add(link["full_name"])
-                    out.append(link["full_name"])
-        return out
 
 
 class ContentFetcher:

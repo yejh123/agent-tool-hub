@@ -16,7 +16,6 @@ def test_item_type_values():
     assert AgentExtensionType.PLUGIN == "plugin"
     assert AgentExtensionType.HOOK == "hook"
     assert AgentExtensionType.MCP_SERVER == "mcp_server"
-    assert AgentExtensionType.REPO == "repo"
 
 
 def test_mcp_server_uses_underscore_form():

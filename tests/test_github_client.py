@@ -13,13 +13,6 @@ def test_client_headers(client: GitHubClient):
     assert "Accept" in client.headers
 
 
-def test_build_search_url(client: GitHubClient):
-    url = client.build_search_url(query="mcp in:topics", page=2)
-    assert "q=mcp+in%3Atopics" in url or "q=mcp" in url
-    assert "page=2" in url
-    assert "per_page=100" in url
-
-
 def test_parse_repo_data(client: GitHubClient):
     raw = {
         "full_name": "owner/repo",

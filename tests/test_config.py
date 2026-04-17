@@ -22,7 +22,7 @@ def test_scoring_weights_sum_to_one():
 
 
 def test_type_relevance_bonus_has_all_types():
-    for key in ("skill", "subagent", "command", "plugin", "hook", "mcp_server", "repo"):
+    for key in ("skill", "subagent", "command", "plugin", "hook", "mcp_server"):
         assert key in TYPE_RELEVANCE_BONUS
         assert 0.0 <= TYPE_RELEVANCE_BONUS[key] <= 1.0
 
