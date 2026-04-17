@@ -5,9 +5,7 @@ from agent_tool_hub.identifiers.base import IdentifiedItem
 from agent_tool_hub.models import RepoMetadata
 
 
-def identify(
-    tree: list[dict], repo: RepoMetadata, subpath: str | None
-) -> list[IdentifiedItem]:
+def identify(tree: list[dict], repo: RepoMetadata, subpath: str | None) -> list[IdentifiedItem]:
     """Emit a single repo-level item when name/description/topics mention hooks.
 
     Per the Claude Code docs, hook *configurations* live inside

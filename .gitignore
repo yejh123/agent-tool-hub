@@ -1,5 +1,4 @@
 __pycache__/
-
 *.pyc
 *.egg-info/
 .DS_Store
@@ -10,6 +9,4 @@ dist/
 build/
 
 logs/
-docs/
-
-agent-tools.json
+output/

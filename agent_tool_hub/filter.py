@@ -33,9 +33,7 @@ def filter_repos(repos: list[RepoMetadata]) -> list[RepoMetadata]:
             logger.debug(f"filter_repos: blocklisted {repo.full_name}")
             continue
         if repo.stars < MIN_STARS:
-            logger.debug(
-                f"filter_repos: stars={repo.stars} < {MIN_STARS} for {repo.full_name}"
-            )
+            logger.debug(f"filter_repos: stars={repo.stars} < {MIN_STARS} for {repo.full_name}")
             continue
         kept.append(repo)
     removed = len(repos) - len(kept)
@@ -54,9 +52,7 @@ def filter_items(items: list[AgentExtensionItem]) -> list[AgentExtensionItem]:
             logger.debug(f"filter_items: blocklisted {item.item_id}")
             continue
         if item.stars < MIN_STARS:
-            logger.debug(
-                f"filter_items: stars={item.stars} < {MIN_STARS} for {item.item_id}"
-            )
+            logger.debug(f"filter_items: stars={item.stars} < {MIN_STARS} for {item.item_id}")
             continue
         if _is_test_fixture_path(item.path_in_repo):
             logger.debug(f"filter_items: test-fixture path {item.path_in_repo}")

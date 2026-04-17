@@ -13,8 +13,8 @@ class AgentExtensionType(StrEnum):
     COMMAND = "command"
     PLUGIN = "plugin"
     HOOK = "hook"
-    MCP_SERVER = "mcp_server"
     REPO = "repo"
+    MCP_SERVER = "mcp_server"
 
 
 class RepoMetadata(BaseModel):
@@ -45,9 +45,7 @@ class AgentExtensionItem(BaseModel):
     author: str = Field(description="GitHub owner/org login")
     source_url: str = Field(description="Exact GitHub URL (repo or tree path)")
     repo_full_name: str = Field(description="GitHub owner/repo")
-    path_in_repo: str | None = Field(
-        default=None, description="Path within repo for in-repo items"
-    )
+    path_in_repo: str | None = Field(default=None, description="Path within repo for in-repo items")
     identified_from: str = Field(
         default="direct",
         description="Source awesome repo full_name, or 'direct' for seed-listed repos",

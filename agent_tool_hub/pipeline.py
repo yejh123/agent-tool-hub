@@ -41,9 +41,7 @@ logger = get_logger(__name__)
 
 
 def _iter_repo_contexts(
-    *,
-    seeds_for_type: list[str],
-    shared: SharedCache,
+    *, seeds_for_type: list[str], shared: SharedCache
 ) -> list[tuple[RepoMetadata, str | None, str]]:
     """Yield ``(repo, subpath, identified_from)`` triples for one type.
 
@@ -177,9 +175,7 @@ def _identify_for_type(
             else:
                 identified_items = identifier(tree, repo, subpath)
         except Exception as exc:  # noqa: BLE001 — isolate per-repo failures
-            logger.warning(
-                f"identifier[{item_type.value}] failed on {repo.full_name}: {exc}"
-            )
+            logger.warning(f"identifier[{item_type.value}] failed on {repo.full_name}: {exc}")
             continue
         for ident in identified_items:
             items.append(
@@ -282,9 +278,7 @@ async def _run_type(
     output_dir: Path,
     enrich_descriptions: bool = False,
 ) -> list[AgentExtensionItem]:
-    type_cache = PipelineCheckpoint(
-        cache_dir=cache_dir / item_type.value, ttl_hours=ttl_hours
-    )
+    type_cache = PipelineCheckpoint(cache_dir=cache_dir / item_type.value, ttl_hours=ttl_hours)
     type_cache.cleanup_stale_tmp_files()
 
     identified = _identify_for_type(
@@ -315,13 +309,9 @@ async def _run_type(
             client=client,
             checkpoint=type_cache,
         )
-        type_cache.save(
-            phase="03b_frontmatter", data=[i.model_dump() for i in deduped]
-        )
+        type_cache.save(phase="03b_frontmatter", data=[i.model_dump() for i in deduped])
 
-    enriched = await _enrich_items(
-        items=deduped, gh=gh, client=client, checkpoint=type_cache
-    )
+    enriched = await _enrich_items(items=deduped, gh=gh, client=client, checkpoint=type_cache)
     type_cache.save(phase="04_enriched", data=[i.model_dump() for i in enriched])
 
     scored = score_items(enriched)

@@ -9,9 +9,7 @@ from agent_tool_hub.models import RepoMetadata
 _SKILL_RE = re.compile(SKILL_PATH_RE, re.IGNORECASE)
 
 
-def identify(
-    tree: list[dict], repo: RepoMetadata, subpath: str | None
-) -> list[IdentifiedItem]:
+def identify(tree: list[dict], repo: RepoMetadata, subpath: str | None) -> list[IdentifiedItem]:
     """Return one item per ``skills?/<name>/SKILL.md`` directory.
 
     Deduplicated by parent directory so a skill with many helper files
@@ -33,11 +31,5 @@ def identify(
         seen_dirs.add(parent)
         name = match.group(1)
         desc = repo.description or f"{name} skill from {repo.full_name}"
-        out.append(
-            IdentifiedItem(
-                path_in_repo=parent,
-                name=name,
-                description=desc,
-            )
-        )
+        out.append(IdentifiedItem(path_in_repo=parent, name=name, description=desc))
     return out

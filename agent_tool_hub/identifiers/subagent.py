@@ -9,9 +9,7 @@ from agent_tool_hub.models import RepoMetadata
 _SUBAGENT_RE = re.compile(SUBAGENT_PATH_RE, re.IGNORECASE)
 
 
-def identify(
-    tree: list[dict], repo: RepoMetadata, subpath: str | None
-) -> list[IdentifiedItem]:
+def identify(tree: list[dict], repo: RepoMetadata, subpath: str | None) -> list[IdentifiedItem]:
     """Return one item per ``agents?/<name>.md`` file.
 
     Excludes meta files (README, AGENTS, CONTRIBUTING, LICENSE) by name.
@@ -32,7 +30,5 @@ def identify(
             continue
         seen.add(path)
         desc = repo.description or f"{name} subagent from {repo.full_name}"
-        out.append(
-            IdentifiedItem(path_in_repo=path, name=name, description=desc)
-        )
+        out.append(IdentifiedItem(path_in_repo=path, name=name, description=desc))
     return out

@@ -29,9 +29,7 @@ _PLUGIN_MANIFEST_RE = re.compile(PLUGIN_MANIFEST_PATH_RE)
 _MARKETPLACE_RE = re.compile(MARKETPLACE_PATH_RE)
 
 
-def find_manifest_directories(
-    *, tree: list[dict], subpath: str | None
-) -> list[str | None]:
+def find_manifest_directories(*, tree: list[dict], subpath: str | None) -> list[str | None]:
     """Return directories (``None`` == repo root) containing a plugin manifest."""
     dirs: list[str | None] = []
     seen: set[str | None] = set()
@@ -50,9 +48,7 @@ def find_manifest_directories(
     return dirs
 
 
-def find_marketplace_paths(
-    *, tree: list[dict], subpath: str | None
-) -> list[str]:
+def find_marketplace_paths(*, tree: list[dict], subpath: str | None) -> list[str]:
     """Return full paths of every ``.claude-plugin/marketplace.json`` file."""
     paths: list[str] = []
     for entry in tree:
@@ -64,9 +60,7 @@ def find_marketplace_paths(
     return paths
 
 
-def _expand_marketplace(
-    *, content: str, repo: RepoMetadata
-) -> list[IdentifiedItem]:
+def _expand_marketplace(*, content: str, repo: RepoMetadata) -> list[IdentifiedItem]:
     """Parse a marketplace.json and emit one item per local plugin entry.
 
     External-source entries (``{"source": "github", "repo": x/y}``) are
@@ -110,9 +104,7 @@ def _expand_marketplace(
 
 def _fallback_repo_level(*, repo: RepoMetadata) -> list[IdentifiedItem] | None:
     """Path (C): repo-level plugin item when name/topics say 'plugin'."""
-    haystack = " ".join(
-        [repo.name or "", " ".join(repo.topics or [])]
-    ).lower()
+    haystack = " ".join([repo.name or "", " ".join(repo.topics or [])]).lower()
     if not any(keyword in haystack for keyword in PLUGIN_KEYWORDS):
         return None
     name = repo.name or repo.full_name.split("/")[-1]
@@ -167,9 +159,7 @@ def identify_with_marketplace(
     return fallback or []
 
 
-def identify(
-    tree: list[dict], repo: RepoMetadata, subpath: str | None
-) -> list[IdentifiedItem]:
+def identify(tree: list[dict], repo: RepoMetadata, subpath: str | None) -> list[IdentifiedItem]:
     """Default identifier entry point — no marketplace expansion.
 
     The pipeline calls :func:`identify_with_marketplace` directly once
