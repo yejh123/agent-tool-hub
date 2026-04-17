@@ -1,12 +1,8 @@
 """Top-level pipeline: shared fetch → repo-first identify → per-type postprocess."""
 
-import asyncio
-import json
-from datetime import UTC, datetime
-from pathlib import Path
-
 import httpx
 
+from agent_tool_hub.catalog_writer import write_catalog
 from agent_tool_hub.checkpoint import PipelineCheckpoint
 from agent_tool_hub.config import PipelineConfig
 from agent_tool_hub.dedup import deduplicate
@@ -22,39 +18,13 @@ from agent_tool_hub.fetch import (
 from agent_tool_hub.filter import filter_items
 from agent_tool_hub.github_client import GitHubClient, resolve_token
 from agent_tool_hub.identify import identify_all_items, validate_seed_coverage
-from agent_tool_hub.models import (
-    AgentExtensionItem,
-    AgentExtensionType,
-    CatalogOutput,
-)
+from agent_tool_hub.models import AgentExtensionItem, AgentExtensionType
 from agent_tool_hub.score import score_items
 from agent_tool_hub.seeds import Seeds, load_seeds
 from agent_tool_hub.utils.logging import get_logger
 from agent_tool_hub.validate import validate_items
 
 logger = get_logger(__name__)
-
-
-def _write_catalog(
-    item_type: AgentExtensionType, items: list[AgentExtensionItem], output_dir: Path
-) -> Path:
-    """Write a typed catalog JSON file atomically."""
-    output_dir.mkdir(parents=True, exist_ok=True)
-    catalog = CatalogOutput(
-        version=datetime.now(tz=UTC).date().isoformat(),
-        item_type=item_type,
-        total=len(items),
-        items=items,
-    )
-    out_path = output_dir / f"agent-{item_type.value}.json"
-    tmp_path = out_path.with_suffix(".tmp")
-    tmp_path.write_text(
-        json.dumps(catalog.model_dump(), indent=2, ensure_ascii=False),
-        encoding="utf-8",
-    )
-    tmp_path.rename(out_path)
-    logger.info(f"wrote {out_path} ({len(items)} items)")
-    return out_path
 
 
 async def build_types(
@@ -134,7 +104,7 @@ async def build_types(
             type_items.sort(key=lambda i: i.quality_score, reverse=True)
             type_checkpoint.save(phase="05_scored", data=[i.model_dump() for i in type_items])
 
-            _write_catalog(item_type=item_type, items=type_items, output_dir=config.output_dir)
+            write_catalog(item_type=item_type, items=type_items, output_dir=config.output_dir)
             catalogs[item_type] = type_items
 
     return catalogs
