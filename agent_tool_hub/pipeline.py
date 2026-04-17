@@ -1,4 +1,4 @@
-"""Top-level pipeline: shared fetch → per-type build → write catalogs."""
+"""Top-level pipeline: shared fetch → repo-first identify → per-type postprocess."""
 
 import asyncio
 import json
@@ -21,96 +21,18 @@ from agent_tool_hub.content.enrich import enrich_item_descriptions
 from agent_tool_hub.dedup import deduplicate
 from agent_tool_hub.filter import filter_items
 from agent_tool_hub.github_client import GitHubClient, resolve_token
-from agent_tool_hub.identifiers import IDENTIFIERS
-from agent_tool_hub.identifiers.base import IdentifiedItem, build_item_id
-from agent_tool_hub.identifiers.plugin import (
-    find_marketplace_paths,
-    identify_with_marketplace,
-)
+from agent_tool_hub.identifiers.plugin import find_marketplace_paths
+from agent_tool_hub.identify import identify_all, validate_seed_coverage
 from agent_tool_hub.models import (
     AgentExtensionItem,
     AgentExtensionType,
     CatalogOutput,
-    RepoMetadata,
 )
 from agent_tool_hub.score import score_items
 from agent_tool_hub.seeds import Seeds, load_seeds
 from agent_tool_hub.utils import get_logger
 
 logger = get_logger(__name__)
-
-
-def _iter_repo_contexts(
-    *, seeds_for_type: list[str], shared: SharedCache
-) -> list[tuple[RepoMetadata, str | None, str]]:
-    """Yield ``(repo, subpath, identified_from)`` triples for one type.
-
-    Direct seeds become ``(repo, None, 'direct')``. Links extracted from
-    awesome READMEs become ``(repo, subpath, awesome_slug)``.
-    """
-    out: list[tuple[RepoMetadata, str | None, str]] = []
-    seen_keys: set[tuple[str, str | None]] = set()
-
-    # Direct seeds — repo-level
-    for slug in seeds_for_type:
-        repo = shared.repos.get(slug)
-        if repo is None:
-            continue
-        key = (slug, None)
-        if key in seen_keys:
-            continue
-        seen_keys.add(key)
-        out.append((repo, None, "direct"))
-
-    # Links from awesome READMEs (only for this type's seeds)
-    for awesome_slug in seeds_for_type:
-        for link in shared.links_by_source.get(awesome_slug, []):
-            target = link["full_name"]
-            subpath = link["subpath"]
-            repo = shared.repos.get(target)
-            if repo is None:
-                continue
-            key = (target, subpath)
-            if key in seen_keys:
-                continue
-            seen_keys.add(key)
-            out.append((repo, subpath, awesome_slug))
-    return out
-
-
-def _source_url(*, repo: RepoMetadata, path: str | None) -> str:
-    if not path:
-        return repo.html_url
-    return f"{repo.html_url}/tree/{repo.default_branch}/{path}"
-
-
-def _to_agent_item(
-    *,
-    item_type: AgentExtensionType,
-    identified: IdentifiedItem,
-    repo: RepoMetadata,
-    identified_from: str,
-) -> AgentExtensionItem:
-    path = identified["path_in_repo"]
-    slug = path or identified["name"]
-    return AgentExtensionItem(
-        item_id=build_item_id(source="tree", repo_full_name=repo.full_name, slug=slug),
-        item_type=item_type,
-        name=identified["name"],
-        description=identified["description"],
-        author=repo.owner,
-        source_url=_source_url(repo=repo, path=path),
-        repo_full_name=repo.full_name,
-        path_in_repo=path,
-        identified_from=identified_from,
-        stars=repo.stars,
-        forks=repo.forks,
-        license=repo.license,
-        language=repo.language,
-        updated_at=repo.updated_at,
-        created_at=repo.created_at,
-        topics=list(repo.topics),
-    )
 
 
 async def _fetch_marketplaces(
@@ -137,59 +59,21 @@ async def _fetch_marketplaces(
         repo = shared.repos.get(full_name)
         ref = repo.default_branch if repo else "main"
         content = await gh.fetch_raw_file(
-            full_name=full_name, path=mkt_path, ref=ref, client=client
+            full_name=full_name, path=mkt_path, ref=ref, client=client,
         )
         return full_name, mkt_path, content
 
-    results: dict[str, dict[str, str]] = {}
+    marketplace_files: dict[str, dict[str, str]] = {}
     tasks = [_one(f, p) for f, p in jobs]
     for coro in tqdm(asyncio.as_completed(tasks), total=len(tasks), desc="marketplace.json"):
         full_name, mkt_path, content = await coro
         if content is None:
             continue
-        results.setdefault(full_name, {})[mkt_path] = content
-    return results
+        marketplace_files.setdefault(full_name, {})[mkt_path] = content
+    return marketplace_files
 
 
-def _identify_for_type(
-    *,
-    item_type: AgentExtensionType,
-    seeds_for_type: list[str],
-    shared: SharedCache,
-    marketplace_cache: dict[str, dict[str, str]],
-) -> list[AgentExtensionItem]:
-    """Run the identifier for ``item_type`` across all shared-cache repos."""
-    identifier = IDENTIFIERS[item_type]
-    items: list[AgentExtensionItem] = []
-    contexts = _iter_repo_contexts(seeds_for_type=seeds_for_type, shared=shared)
-    for repo, subpath, identified_from in contexts:
-        tree = shared.trees.get(repo.full_name, [])
-        try:
-            if item_type == AgentExtensionType.PLUGIN:
-                identified_items = identify_with_marketplace(
-                    tree=tree,
-                    repo=repo,
-                    subpath=subpath,
-                    marketplace_contents=marketplace_cache.get(repo.full_name),
-                )
-            else:
-                identified_items = identifier(tree, repo, subpath)
-        except Exception as exc:  # noqa: BLE001 — isolate per-repo failures
-            logger.warning(f"identifier[{item_type.value}] failed on {repo.full_name}: {exc}")
-            continue
-        for ident in identified_items:
-            items.append(
-                _to_agent_item(
-                    item_type=item_type,
-                    identified=ident,
-                    repo=repo,
-                    identified_from=identified_from,
-                )
-            )
-    return items
-
-
-async def _enrich_items(
+async def enrich_repo_metadata(
     *,
     items: list[AgentExtensionItem],
     gh: GitHubClient,
@@ -220,16 +104,16 @@ async def _enrich_items(
 
     if pending_contrib:
         logger.info(f"enrich: fetching contributors for {len(pending_contrib)} repos")
-        for i in range(0, len(pending_contrib), BATCH_SIZE):
-            batch = pending_contrib[i : i + BATCH_SIZE]
+        for batch_start in range(0, len(pending_contrib), BATCH_SIZE):
+            batch = pending_contrib[batch_start : batch_start + BATCH_SIZE]
             for coro in asyncio.as_completed([_contrib(s) for s in batch]):
                 slug, count = await coro
                 contrib_cache[slug] = count
             checkpoint.save_partial(phase="contributors", partial_data=contrib_cache)
     if pending_follow:
         logger.info(f"enrich: fetching followers for {len(pending_follow)} users")
-        for i in range(0, len(pending_follow), BATCH_SIZE):
-            batch = pending_follow[i : i + BATCH_SIZE]
+        for batch_start in range(0, len(pending_follow), BATCH_SIZE):
+            batch = pending_follow[batch_start : batch_start + BATCH_SIZE]
             for coro in asyncio.as_completed([_follow(o) for o in batch]):
                 login, followers = await coro
                 follower_cache[login] = followers
@@ -245,8 +129,9 @@ async def _enrich_items(
 
 
 def _write_catalog(
-    *, item_type: AgentExtensionType, items: list[AgentExtensionItem], output_dir: Path
+    *, item_type: AgentExtensionType, items: list[AgentExtensionItem], output_dir: Path,
 ) -> Path:
+    """Write a typed catalog JSON file atomically."""
     output_dir.mkdir(parents=True, exist_ok=True)
     catalog = CatalogOutput(
         version=datetime.now(tz=UTC).date().isoformat(),
@@ -265,63 +150,6 @@ def _write_catalog(
     return out_path
 
 
-async def _run_type(
-    *,
-    item_type: AgentExtensionType,
-    seeds_for_type: list[str],
-    shared: SharedCache,
-    marketplace_cache: dict[str, dict[str, str]],
-    gh: GitHubClient,
-    client: httpx.AsyncClient,
-    cache_dir: Path,
-    ttl_hours: int,
-    output_dir: Path,
-    enrich_descriptions: bool = False,
-) -> list[AgentExtensionItem]:
-    type_cache = PipelineCheckpoint(cache_dir=cache_dir / item_type.value, ttl_hours=ttl_hours)
-    type_cache.cleanup_stale_tmp_files()
-
-    identified = _identify_for_type(
-        item_type=item_type,
-        seeds_for_type=seeds_for_type,
-        shared=shared,
-        marketplace_cache=marketplace_cache,
-    )
-    type_cache.save(phase="01_identified", data=[i.model_dump() for i in identified])
-    logger.info(f"[{item_type.value}] identified {len(identified)} raw items")
-
-    filtered = filter_items(identified)
-    type_cache.save(phase="02_filtered", data=[i.model_dump() for i in filtered])
-
-    deduped = deduplicate(filtered)
-    type_cache.save(phase="03_deduped", data=[i.model_dump() for i in deduped])
-
-    if enrich_descriptions and item_type in {
-        AgentExtensionType.SKILL,
-        AgentExtensionType.SUBAGENT,
-        AgentExtensionType.COMMAND,
-        AgentExtensionType.PLUGIN,
-    }:
-        deduped = await enrich_item_descriptions(
-            items=deduped,
-            repos=shared.repos,
-            gh=gh,
-            client=client,
-            checkpoint=type_cache,
-        )
-        type_cache.save(phase="03b_frontmatter", data=[i.model_dump() for i in deduped])
-
-    enriched = await _enrich_items(items=deduped, gh=gh, client=client, checkpoint=type_cache)
-    type_cache.save(phase="04_enriched", data=[i.model_dump() for i in enriched])
-
-    scored = score_items(enriched)
-    scored.sort(key=lambda i: i.quality_score, reverse=True)
-    type_cache.save(phase="05_scored", data=[i.model_dump() for i in scored])
-
-    _write_catalog(item_type=item_type, items=scored, output_dir=output_dir)
-    return scored
-
-
 async def build_types(
     *,
     types: list[AgentExtensionType],
@@ -334,9 +162,8 @@ async def build_types(
 ) -> dict[AgentExtensionType, list[AgentExtensionItem]]:
     """Build catalogs for every requested type.
 
-    Runs the shared fetch layer once, then fans out to per-type
-    pipelines. Per-type failures are isolated — one type crashing does
-    not bring down the rest of the run.
+    Runs the shared fetch layer once, identifies all items across all
+    repos with all 6 identifiers, then fans out to per-type postprocessing.
     """
     seeds: Seeds = load_seeds(path=seeds_path)
 
@@ -360,27 +187,55 @@ async def build_types(
             else {}
         )
 
-        results: dict[AgentExtensionType, list[AgentExtensionItem]] = {}
-        tasks = [
-            _run_type(
-                item_type=t,
-                seeds_for_type=seeds.get(t, []),
-                shared=shared,
-                marketplace_cache=marketplace_cache,
-                gh=gh,
-                client=client,
-                cache_dir=cache_dir,
-                ttl_hours=ttl_hours,
-                output_dir=output_dir,
-                enrich_descriptions=enrich_descriptions,
+        all_items = identify_all(
+            shared=shared,
+            seeds=seeds,
+            types=types,
+            marketplace_cache=marketplace_cache,
+        )
+        validate_seed_coverage(seeds=seeds, items=all_items, types=types)
+
+        catalogs: dict[AgentExtensionType, list[AgentExtensionItem]] = {}
+        for item_type in types:
+            type_checkpoint = PipelineCheckpoint(
+                cache_dir=cache_dir / item_type.value, ttl_hours=ttl_hours,
             )
-            for t in types
-        ]
-        settled = await asyncio.gather(*tasks, return_exceptions=True)
-        for t, result in zip(types, settled, strict=True):
-            if isinstance(result, Exception):
-                logger.error(f"type {t.value} failed: {result!r}")
-                results[t] = []
-            else:
-                results[t] = result
-    return results
+            type_checkpoint.cleanup_stale_tmp_files()
+
+            type_items = [i for i in all_items if i.item_type == item_type]
+            type_checkpoint.save(
+                phase="01_identified", data=[i.model_dump() for i in type_items],
+            )
+            logger.info(f"[{item_type.value}] identified {len(type_items)} raw items")
+
+            type_items = filter_items(type_items)
+            type_items = deduplicate(type_items)
+
+            if enrich_descriptions and item_type in {
+                AgentExtensionType.SKILL,
+                AgentExtensionType.SUBAGENT,
+                AgentExtensionType.COMMAND,
+                AgentExtensionType.PLUGIN,
+            }:
+                type_items = await enrich_item_descriptions(
+                    items=type_items,
+                    repos=shared.repos,
+                    gh=gh,
+                    client=client,
+                    checkpoint=type_checkpoint,
+                )
+
+            type_items = await enrich_repo_metadata(
+                items=type_items, gh=gh, client=client, checkpoint=type_checkpoint,
+            )
+
+            type_items = score_items(type_items)
+            type_items.sort(key=lambda i: i.quality_score, reverse=True)
+            type_checkpoint.save(
+                phase="05_scored", data=[i.model_dump() for i in type_items],
+            )
+
+            _write_catalog(item_type=item_type, items=type_items, output_dir=output_dir)
+            catalogs[item_type] = type_items
+
+    return catalogs
