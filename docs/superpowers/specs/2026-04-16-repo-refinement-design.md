@@ -6,7 +6,7 @@ Eliminate code smells, dead code, magic numbers, naming violations, DRY issues, 
 
 ## Scope
 
-13 items, Tier 1 (code smells) + Tier 2 (readability/DRY). No new test coverage for untested modules (deferred).
+19 items, Tier 1 (code smells) + Tier 2 (readability/DRY). No new test coverage for untested modules (deferred).
 
 ## Constraints
 
@@ -131,9 +131,51 @@ Keep it short — CLAUDE.md already covers architecture and conventions.
 
 Change `QUALITY_TIERS: list[tuple[str, int]]` to `QUALITY_TIERS: tuple[tuple[str, int], ...]` for immutability, consistent with other config constants.
 
-## 13. `# noqa: BLE001` review (`pipeline.py:177`)
+## 13. `# noqa: BLE001` → enable BLE rule + narrow exception (`pipeline.py:177`)
 
-The bare `except Exception` catches all exceptions from identifier logic. Enumerate the specific exceptions that can realistically occur (`ValueError`, `KeyError`, `TypeError`, `IndexError`) and remove the `# noqa` suppression.
+The `# noqa: BLE001` suppression is dead — `BLE` is not in the ruff `select` list. Enable `BLE` in `pyproject.toml` (see item 18), then enumerate the specific exceptions that can realistically occur (`ValueError`, `KeyError`, `TypeError`, `IndexError`) and remove the `# noqa` suppression.
+
+## 14. Stale comment (`content/repos.py:109-112`)
+
+Comment says `parse_repo_data` does not preserve `default_branch`. It already does — the field is present in `RepoMetadata`. Delete the stale comment.
+
+## 15. Stale docstring cross-reference (`identifiers/base.py:13`)
+
+Docstring references `pipeline.to_agent_item`. The actual function name is `_to_agent_item` (private). Fix the reference.
+
+## 16. Naive `datetime.now()` (`utils.py:28`)
+
+`datetime.now()` without `tz=` returns a naive datetime. The rest of the codebase uses `datetime.now(tz=UTC)`. Add the missing `tz=UTC` argument for consistency.
+
+## 17. Missing `[build-system]` (`pyproject.toml`)
+
+PEP 517 compliance requires a `[build-system]` table. Add:
+
+```toml
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.backends"
+```
+
+## 18. Ruff rule expansion (`pyproject.toml`)
+
+Current `select` is `["E", "F", "I", "UP"]` — too narrow. Expand to:
+
+```toml
+select = ["E", "F", "I", "UP", "B", "C4", "SIM", "RUF", "BLE"]
+```
+
+- `B` — flake8-bugbear (common gotchas)
+- `C4` — unnecessary comprehension/dict/list calls
+- `SIM` — simplifiable code
+- `RUF` — Ruff-specific rules
+- `BLE` — blind exception catching (makes item 13 enforceable)
+
+Fix any new violations that surface.
+
+## 19. Immutable config models (`models.py`)
+
+`RepoMetadata` and `CatalogOutput` are never mutated after construction. Add `model_config = ConfigDict(frozen=True)` to both. `AgentExtensionItem` is mutated in dedup, scorer, and frontmatter — leave it mutable.
 
 ---
 
@@ -143,6 +185,10 @@ The bare `except Exception` catches all exceptions from identifier logic. Enumer
 - **Functions >30 lines**: Most are async orchestrators; splitting would hurt readability.
 - **Click handler >3 args**: Forced by Click decorator pattern.
 - **New test files for untested modules**: Separate effort.
+- **Bare `dict` types (12 instances)**: Needs `TypedDict`, too invasive for a readability pass.
+- **`Any` in checkpoint**: JSON data is genuinely `Any`.
+- **Missing test docstrings**: CLAUDE.md only requires docstrings on public functions/classes.
+- **Config section reorg**: Moving constants around changes nothing and risks merge conflicts.
 
 ---
 
