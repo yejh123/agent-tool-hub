@@ -1,12 +1,21 @@
 """Repo-level identification: run all identifiers on one repo."""
 
 from agent_tool_hub.fetch.shared_cache import SharedCache
-from agent_tool_hub.identify import IDENTIFIERS
-from agent_tool_hub.identify.base import IdentifiedItem, build_item_id
+from agent_tool_hub.identify import command, hook, mcp_server, plugin, skill, subagent
+from agent_tool_hub.identify.base import IdentifiedItem, Identifier, build_item_id
 from agent_tool_hub.identify.plugin import identify_with_marketplace
 from agent_tool_hub.models import AgentExtensionItem, AgentExtensionType, RepoMetadata
 from agent_tool_hub.seeds import Seeds
 from agent_tool_hub.utils.logging import get_logger
+
+IDENTIFIERS: dict[AgentExtensionType, Identifier] = {
+    AgentExtensionType.SKILL: skill.identify,
+    AgentExtensionType.SUBAGENT: subagent.identify,
+    AgentExtensionType.COMMAND: command.identify,
+    AgentExtensionType.HOOK: hook.identify,
+    AgentExtensionType.PLUGIN: plugin.identify,
+    AgentExtensionType.MCP_SERVER: mcp_server.identify,
+}
 
 logger = get_logger(__name__)
 

@@ -10,7 +10,7 @@ class IdentifiedItem(TypedDict):
     """Intermediate record produced by an identifier.
 
     These are later converted into full :class:`AgentExtensionItem`
-    records by :func:`agent_tool_hub.identify._to_agent_item`.
+    records by :func:`agent_tool_hub.identify.runner._identified_to_agent_item`.
     """
 
     path_in_repo: str | None
