@@ -128,7 +128,7 @@ def _print_stats(
         error_counts: dict[str, int] = {}
         for i in items:
             if not i.is_valid:
-                for err in i.extra.get("errors", []):
+                for err in i.validation_errors.get("errors", []):
                     error_counts[err] = error_counts.get(err, 0) + 1
         for reason, count in sorted(
             error_counts.items(), key=lambda x: -x[1]

@@ -84,7 +84,7 @@ def test_repo_metadata_defaults():
 def test_catalog_output_requires_item_type():
     with pytest.raises(ValidationError):
         CatalogOutput.model_validate(
-            {"version": "2026-04-16", "total": 0, "items": []}
+            {"generated_on": "2026-04-16", "total": 0, "items": []}
         )
 
 
@@ -100,13 +100,13 @@ def test_catalog_output_roundtrip():
         repo_full_name="owner/repo",
     )
     catalog = CatalogOutput(
-        version="2026-04-16",
+        generated_on="2026-04-16",
         item_type=AgentExtensionType.SKILL,
         total=1,
         items=[item],
     )
     data = catalog.model_dump()
-    assert data["version"] == "2026-04-16"
+    assert data["generated_on"] == "2026-04-16"
     assert data["item_type"] == "skill"
     assert data["total"] == 1
     assert len(data["items"]) == 1

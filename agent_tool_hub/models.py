@@ -82,7 +82,7 @@ class AgentExtensionItem(BaseModel):
     is_valid: bool = Field(
         default=True, description="Whether the item passes per-type validation rules"
     )
-    extra: dict = Field(
+    validation_errors: dict = Field(
         default_factory=dict, description="Validation error details when is_valid=False"
     )
 
@@ -90,7 +90,7 @@ class AgentExtensionItem(BaseModel):
 class CatalogOutput(BaseModel):
     """Top-level JSON output structure — one file per type."""
 
-    version: str = Field(description="Date stamp YYYY-MM-DD")
+    generated_on: str = Field(description="Date stamp YYYY-MM-DD")
     item_type: AgentExtensionType = Field(description="The type this catalog holds")
     total: int = Field(description="Number of items")
     items: list[AgentExtensionItem] = Field(description="All catalog items of this type")

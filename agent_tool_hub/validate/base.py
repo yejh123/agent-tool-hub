@@ -27,7 +27,7 @@ def validate_items(
         errors = validator(item)
         if errors:
             item.is_valid = False
-            item.extra = {"errors": errors}
+            item.validation_errors = {"errors": errors}
             invalid_count += 1
     logger.info(f"validate: {len(items) - invalid_count}/{len(items)} valid")
     return items

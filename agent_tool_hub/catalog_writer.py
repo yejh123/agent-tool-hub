@@ -22,7 +22,7 @@ def write_catalog(
     """
     output_dir.mkdir(parents=True, exist_ok=True)
     catalog = CatalogOutput(
-        version=datetime.now(tz=UTC).date().isoformat(),
+        generated_on=datetime.now(tz=UTC).date().isoformat(),
         item_type=item_type,
         total=len(items),
         items=items,
