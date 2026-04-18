@@ -4,7 +4,12 @@ from agent_tool_hub.fetch.shared_cache import SharedCache
 from agent_tool_hub.identify import command, hook, mcp_server, plugin, skill, subagent
 from agent_tool_hub.identify.base import Identifier, RawIdentification, build_item_id
 from agent_tool_hub.identify.plugin import identify_with_marketplace
-from agent_tool_hub.models import AgentExtensionItem, AgentExtensionType, RepoMetadata
+from agent_tool_hub.models import (
+    AgentExtensionItem,
+    AgentExtensionType,
+    DiscoverySource,
+    RepoMetadata,
+)
 from agent_tool_hub.seeds import Seeds
 from agent_tool_hub.utils.logging import get_logger
 
@@ -31,9 +36,10 @@ def _match_to_extension_item(
     item_type: AgentExtensionType,
     identified: RawIdentification,
     repo: RepoMetadata,
-    identified_from: str,
+    discovery_source: DiscoverySource,
+    discovery_origin: str,
 ) -> AgentExtensionItem:
-    """Convert an RawIdentification into a full AgentExtensionItem."""
+    """Convert a RawIdentification into a full AgentExtensionItem."""
     path = identified["path_in_repo"]
     slug = path or identified["name"]
     return AgentExtensionItem(
@@ -48,7 +54,8 @@ def _match_to_extension_item(
         source_url=_source_url(repo=repo, path=path),
         repo_full_name=repo.full_name,
         path_in_repo=path,
-        identified_from=identified_from,
+        discovery_source=discovery_source,
+        discovery_origin=discovery_origin,
         stars=repo.stars,
         forks=repo.forks,
         license=repo.license,
@@ -63,7 +70,8 @@ def identify_repo_items(
     repo: RepoMetadata,
     tree: list[dict],
     subpath: str | None,
-    identified_from: str,
+    discovery_source: DiscoverySource,
+    discovery_origin: str,
     marketplace_contents: dict[str, str] | None,
 ) -> list[AgentExtensionItem]:
     """Run all 6 identifiers on one repo, return all discovered items.
@@ -93,7 +101,8 @@ def identify_repo_items(
                     item_type=item_type,
                     identified=identified,
                     repo=repo,
-                    identified_from=identified_from,
+                    discovery_source=discovery_source,
+                    discovery_origin=discovery_origin,
                 )
             )
     return items
@@ -110,7 +119,7 @@ def identify_all_items(
     Iterates all seeds across requested types in YAML order.
     For each seed slug, collects direct repos and awesome-linked repos.
     Each unique (repo_full_name, subpath) combo gets one identify_repo_items call.
-    The identified_from field records the first seed slug that linked to it.
+    Discovery provenance (source + origin) records which seed first linked to each item.
     """
     # Track (repo_full_name, subpath) pairs to avoid re-scanning a repo+subpath
     # that was already reached via a different seed or awesome list.
@@ -130,7 +139,8 @@ def identify_all_items(
                             repo=repo,
                             tree=shared.trees.get(slug, []),
                             subpath=None,
-                            identified_from="direct",
+                            discovery_source="seed",
+                            discovery_origin=slug,
                             marketplace_contents=marketplace_cache.get(slug),
                         )
                     )
@@ -151,7 +161,8 @@ def identify_all_items(
                         repo=linked_repo,
                         tree=shared.trees.get(target, []),
                         subpath=subpath,
-                        identified_from=slug,
+                        discovery_source="awesome_list",
+                        discovery_origin=slug,
                         marketplace_contents=marketplace_cache.get(target),
                     )
                 )
@@ -164,8 +175,8 @@ def validate_seed_coverage(
 ) -> None:
     """Warn if any seed slug yielded 0 items for its declared type.
 
-    Checks items where identified_from matches the slug or
-    repo_full_name matches the slug (catches direct seeds).
+    Checks items whose discovery_origin matches the slug (covers both
+    direct seeds and awesome-list discoveries initiated by the slug).
     Build continues regardless — validation is advisory.
     """
     for item_type in types:
@@ -173,8 +184,7 @@ def validate_seed_coverage(
             count = sum(
                 1
                 for item in items
-                if item.item_type == item_type
-                and (item.identified_from == slug or item.repo_full_name == slug)
+                if item.item_type == item_type and item.discovery_origin == slug
             )
             if count == 0:
                 logger.warning(f"seed [{item_type.value}] {slug} yielded 0 items")

@@ -16,7 +16,7 @@ def validate_items(
 ) -> list[AgentExtensionItem]:
     """Run per-type validation on all items. Mutates and returns items.
 
-    Invalid items get ``is_valid=False`` and ``extra={"errors": [...]}``.
+    Invalid items get ``validation_errors=[...]``; ``is_valid`` is derived.
     No items are dropped — callers decide what to do with invalid items.
     """
     invalid_count = 0
@@ -26,8 +26,7 @@ def validate_items(
             continue
         errors = validator(item)
         if errors:
-            item.is_valid = False
-            item.validation_errors = {"errors": errors}
+            item.validation_errors = errors
             invalid_count += 1
     logger.info(f"validate: {len(items) - invalid_count}/{len(items)} valid")
     return items

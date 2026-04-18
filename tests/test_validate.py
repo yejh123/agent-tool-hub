@@ -31,13 +31,13 @@ class TestValidateSkill:
         )
         validate_items(items=[item])
         assert item.is_valid is True
-        assert item.validation_errors == {}
+        assert item.validation_errors == []
 
     def test_missing_path(self):
         item = _make_item(AgentExtensionType.SKILL, description="Has desc")
         validate_items(items=[item])
         assert item.is_valid is False
-        assert "missing path_in_repo" in item.validation_errors["errors"]
+        assert "missing path_in_repo" in item.validation_errors
 
     def test_missing_description(self):
         item = _make_item(
@@ -45,13 +45,13 @@ class TestValidateSkill:
         )
         validate_items(items=[item])
         assert item.is_valid is False
-        assert any("missing description" in e for e in item.validation_errors["errors"])
+        assert any("missing description" in e for e in item.validation_errors)
 
     def test_both_missing(self):
         item = _make_item(AgentExtensionType.SKILL)
         validate_items(items=[item])
         assert item.is_valid is False
-        assert len(item.validation_errors["errors"]) == 2
+        assert len(item.validation_errors) == 2
 
 
 class TestValidateSubagent:
@@ -68,7 +68,7 @@ class TestValidateSubagent:
         )
         validate_items(items=[item])
         assert item.is_valid is False
-        assert "must end with .md" in item.validation_errors["errors"][0]
+        assert "must end with .md" in item.validation_errors[0]
 
     def test_missing_path(self):
         item = _make_item(AgentExtensionType.SUBAGENT)
@@ -104,7 +104,7 @@ class TestValidatePlugin:
         item = _make_item(AgentExtensionType.PLUGIN)
         validate_items(items=[item])
         assert item.is_valid is False
-        assert any("plugin.json" in e for e in item.validation_errors["errors"])
+        assert any("plugin.json" in e for e in item.validation_errors)
 
 
 class TestValidateHook:
@@ -119,7 +119,7 @@ class TestValidateHook:
         item = _make_item(AgentExtensionType.HOOK)
         validate_items(items=[item])
         assert item.is_valid is False
-        assert any("hooks.json" in e for e in item.validation_errors["errors"])
+        assert any("hooks.json" in e for e in item.validation_errors)
 
 
 class TestValidateMcpServer:
@@ -134,7 +134,7 @@ class TestValidateMcpServer:
         item = _make_item(AgentExtensionType.MCP_SERVER)
         validate_items(items=[item])
         assert item.is_valid is False
-        assert any("package.json" in e for e in item.validation_errors["errors"])
+        assert any("package.json" in e for e in item.validation_errors)
 
 
 class TestValidateItems:

@@ -42,11 +42,12 @@ def test_agent_item_minimum_fields():
     assert item.author == "owner"
     assert item.stars == 0
     assert item.path_in_repo is None
-    assert item.identified_from == "direct"
+    assert item.discovery_source == "seed"
+    assert item.discovery_origin == ""
     assert item.quality_score == 0.0
 
 
-def test_agent_item_identified_from_override():
+def test_agent_item_discovery_override():
     item = AgentExtensionItem(
         item_id="test:owner/repo:x",
         item_type=AgentExtensionType.SKILL,
@@ -57,9 +58,11 @@ def test_agent_item_identified_from_override():
         source_url="https://github.com/owner/repo/tree/main/skills/x",
         repo_full_name="owner/repo",
         path_in_repo="skills/x",
-        identified_from="hesreallyhim/awesome-claude-code",
+        discovery_source="awesome_list",
+        discovery_origin="hesreallyhim/awesome-claude-code",
     )
-    assert item.identified_from == "hesreallyhim/awesome-claude-code"
+    assert item.discovery_source == "awesome_list"
+    assert item.discovery_origin == "hesreallyhim/awesome-claude-code"
     assert item.path_in_repo == "skills/x"
 
 

@@ -1,9 +1,9 @@
 """Per-type structural validation.
 
 Runs after enrichment to mark items that lack required metadata.
-Invalid items are kept in the catalog with ``is_valid=False`` and
-error details in ``extra["errors"]`` — downstream consumers decide
-whether to filter them out.
+Invalid items are kept in the catalog with ``validation_errors``
+populated (``is_valid`` is a derived property); downstream consumers
+decide whether to filter them out.
 """
 
 from agent_tool_hub.models import AgentExtensionItem, AgentExtensionType

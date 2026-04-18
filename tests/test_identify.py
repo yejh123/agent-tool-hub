@@ -70,7 +70,8 @@ def test_to_agent_item_builds_correct_fields():
         item_type=AgentExtensionType.SKILL,
         identified=identified,
         repo=repo,
-        identified_from="direct",
+        discovery_source="seed",
+        discovery_origin="owner/repo",
     )
     assert item.item_type == AgentExtensionType.SKILL
     assert item.name == "foo"
@@ -86,7 +87,8 @@ def test_identify_repo_finds_skills():
         repo=repo,
         tree=tree,
         subpath=None,
-        identified_from="direct",
+        discovery_source="seed",
+        discovery_origin="owner/repo",
         marketplace_contents=None,
     )
     skill_items = [i for i in items if i.item_type == AgentExtensionType.SKILL]
@@ -102,7 +104,8 @@ def test_identify_repo_runs_all_identifiers():
         repo=repo,
         tree=tree,
         subpath=None,
-        identified_from="direct",
+        discovery_source="seed",
+        discovery_origin="owner/repo",
         marketplace_contents=None,
     )
     types_found = {i.item_type for i in items}
@@ -122,7 +125,8 @@ def test_identify_repo_isolates_per_repo_failures(caplog):
         repo=repo,
         tree=tree,
         subpath=None,
-        identified_from="direct",
+        discovery_source="seed",
+        discovery_origin="owner/repo",
         marketplace_contents=None,
     )
     assert len(items) >= 1
@@ -221,7 +225,8 @@ def test_validate_seed_coverage_no_warning_when_items_found(caplog):
         author="owner",
         source_url="https://github.com/owner/repo/tree/main/skills/s1",
         repo_full_name="owner/repo",
-        identified_from="direct",
+        discovery_source="seed",
+        discovery_origin="owner/repo",
     )
     seeds: Seeds = {
         AgentExtensionType.SKILL: ["owner/repo"],

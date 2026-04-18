@@ -1,8 +1,9 @@
 """Data models for agent tool catalog items."""
 
 from enum import StrEnum
+from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, computed_field
 
 
 class AgentExtensionType(StrEnum):
@@ -14,6 +15,9 @@ class AgentExtensionType(StrEnum):
     COMMAND = "command"
     HOOK = "hook"
     MCP_SERVER = "mcp_server"
+
+
+DiscoverySource = Literal["seed", "awesome_list"]
 
 
 class RepoMetadata(BaseModel):
@@ -40,6 +44,8 @@ class AgentExtensionItem(BaseModel):
     item_id: str = Field(description="Unique identifier: {source}:{owner/repo}:{path_or_name}")
     item_type: AgentExtensionType = Field(description="Structural form of the tool")
     name: str = Field(description="Display name of the tool")
+
+    # --- Description sources (3 raw + 1 derived) ---
     description: str | None = Field(
         description="Per-item description from metadata enrichment, null if unavailable"
     )
@@ -48,13 +54,22 @@ class AgentExtensionItem(BaseModel):
         default=None,
         description="First non-title paragraph from the repo README, null if unavailable",
     )
+
     author: str = Field(description="GitHub owner/org login")
     source_url: str = Field(description="Exact GitHub URL (repo or tree path)")
     repo_full_name: str = Field(description="GitHub owner/repo")
     path_in_repo: str | None = Field(default=None, description="Path within repo for in-repo items")
-    identified_from: str = Field(
-        default="direct",
-        description="Source awesome repo full_name, or 'direct' for seed-listed repos",
+
+    # --- Discovery provenance (split from the old "identified_from" field) ---
+    discovery_source: DiscoverySource = Field(
+        default="seed",
+        description='"seed" when the repo is listed directly in awesome-seeds.yaml; '
+        '"awesome_list" when discovered via a linked awesome README',
+    )
+    discovery_origin: str = Field(
+        default="",
+        description="The slug that discovered this item: the repo_full_name itself for "
+        "direct seeds, or the awesome repo's full_name for awesome-list discoveries",
     )
 
     # GitHub metadata inherited from containing repo
@@ -80,12 +95,35 @@ class AgentExtensionItem(BaseModel):
         description="All key-value pairs parsed from the item's primary metadata file "
         "(YAML frontmatter for markdown-based types; JSON/TOML for plugin/mcp_server)",
     )
-    is_valid: bool = Field(
-        default=True, description="Whether the item passes per-type validation rules"
+    validation_errors: list[str] = Field(
+        default_factory=list,
+        description="Human-readable errors from per-type validation rules; "
+        "empty list means the item passed all rules",
     )
-    validation_errors: dict = Field(
-        default_factory=dict, description="Validation error details when is_valid=False"
-    )
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def is_valid(self) -> bool:
+        """True iff no per-type validation rule failed."""
+        return not self.validation_errors
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def display_description(self) -> str | None:
+        """First available description across all three source fields.
+
+        Priority: ``description`` (per-item enriched) → ``readme_description``
+        (path-level README fallback) → ``repo_description`` (coarsest fallback).
+        Consumers should prefer this over raw fields; the raw fields are kept
+        for auditability.
+        """
+        if self.description:
+            return self.description
+        if self.readme_description:
+            return self.readme_description
+        if self.repo_description:
+            return self.repo_description
+        return None
 
 
 class CatalogOutput(BaseModel):

@@ -133,7 +133,7 @@ def _print_type_stats(
         error_counts: dict[str, int] = {}
         for i in items:
             if not i.is_valid:
-                for err in i.validation_errors.get("errors", []):
+                for err in i.validation_errors:
                     error_counts[err] = error_counts.get(err, 0) + 1
         for reason, count in sorted(error_counts.items(), key=lambda x: -x[1]):
             click.echo(f"      {reason:<38} {count:>3}")
