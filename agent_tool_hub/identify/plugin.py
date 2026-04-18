@@ -19,7 +19,7 @@ from agent_tool_hub.config import (
     PLUGIN_KEYWORDS,
     PLUGIN_MANIFEST_PATH_RE,
 )
-from agent_tool_hub.identify.base import IdentifiedItem, within_subpath
+from agent_tool_hub.identify.base import RawIdentification, within_subpath
 from agent_tool_hub.models import RepoMetadata
 from agent_tool_hub.utils.logging import get_logger
 
@@ -60,7 +60,7 @@ def find_marketplace_paths(tree: list[dict], subpath: str | None) -> list[str]:
     return paths
 
 
-def _expand_marketplace(content: str, repo: RepoMetadata) -> list[IdentifiedItem]:
+def _expand_marketplace(content: str, repo: RepoMetadata) -> list[RawIdentification]:
     """Parse a marketplace.json and emit one item per local plugin entry.
 
     External-source entries (``{"source": "github", "repo": x/y}``) are
@@ -76,7 +76,7 @@ def _expand_marketplace(content: str, repo: RepoMetadata) -> list[IdentifiedItem
     if not isinstance(plugins, list):
         return []
 
-    out: list[IdentifiedItem] = []
+    out: list[RawIdentification] = []
     for entry in plugins:
         if not isinstance(entry, dict):
             continue
@@ -89,7 +89,11 @@ def _expand_marketplace(content: str, repo: RepoMetadata) -> list[IdentifiedItem
             if not rel:
                 continue
             out.append(
-                IdentifiedItem(path_in_repo=rel, name=name or rel.split("/")[-1], description=desc)
+                RawIdentification(
+                    path_in_repo=rel,
+                    name=name or rel.split("/")[-1],
+                    description=desc,
+                )
             )
         elif isinstance(source, dict):
             src_type = source.get("source") or source.get("type")
@@ -102,14 +106,14 @@ def _expand_marketplace(content: str, repo: RepoMetadata) -> list[IdentifiedItem
     return out
 
 
-def _fallback_repo_level(repo: RepoMetadata) -> list[IdentifiedItem] | None:
+def _fallback_repo_level(repo: RepoMetadata) -> list[RawIdentification] | None:
     """Path (C): repo-level plugin item when name/topics say 'plugin'."""
     haystack = " ".join([repo.name or "", " ".join(repo.topics or [])]).lower()
     if not any(keyword in haystack for keyword in PLUGIN_KEYWORDS):
         return None
     name = repo.name or repo.full_name.split("/")[-1]
     desc = repo.description or f"{name} plugin"
-    return [IdentifiedItem(path_in_repo=None, name=name, description=desc)]
+    return [RawIdentification(path_in_repo=None, name=name, description=desc)]
 
 
 def identify_with_marketplace(
@@ -117,7 +121,7 @@ def identify_with_marketplace(
     repo: RepoMetadata,
     subpath: str | None,
     marketplace_contents: dict[str, str] | None = None,
-) -> list[IdentifiedItem]:
+) -> list[RawIdentification]:
     """Full three-path plugin identification.
 
     Path (A) always runs (cheap — tree scan only).
@@ -127,7 +131,7 @@ def identify_with_marketplace(
     yielded nothing.
     """
     manifest_dirs = find_manifest_directories(tree=tree, subpath=subpath)
-    items: list[IdentifiedItem] = []
+    items: list[RawIdentification] = []
     seen_paths: set[str | None] = set()
     for parent in manifest_dirs:
         key = parent
@@ -136,7 +140,7 @@ def identify_with_marketplace(
         seen_paths.add(key)
         name = parent.split("/")[-1] if parent else (repo.name or repo.full_name.split("/")[-1])
         desc = repo.description or f"{name} plugin"
-        items.append(IdentifiedItem(path_in_repo=parent, name=name, description=desc))
+        items.append(RawIdentification(path_in_repo=parent, name=name, description=desc))
 
     if marketplace_contents:
         for mkt_path in find_marketplace_paths(tree=tree, subpath=subpath):
@@ -158,7 +162,7 @@ def identify_with_marketplace(
     return fallback or []
 
 
-def identify(tree: list[dict], repo: RepoMetadata, subpath: str | None) -> list[IdentifiedItem]:
+def identify(tree: list[dict], repo: RepoMetadata, subpath: str | None) -> list[RawIdentification]:
     """Default identifier entry point — no marketplace expansion.
 
     The pipeline calls :func:`identify_with_marketplace` directly once

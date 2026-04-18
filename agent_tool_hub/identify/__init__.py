@@ -8,7 +8,7 @@ from agent_tool_hub.identify import (
     skill,
     subagent,
 )
-from agent_tool_hub.identify.base import IdentifiedItem, Identifier, build_item_id
+from agent_tool_hub.identify.base import Identifier, RawIdentification, build_item_id
 from agent_tool_hub.identify.runner import (
     IDENTIFIERS,
     identify_all_items,
@@ -18,7 +18,7 @@ from agent_tool_hub.identify.runner import (
 
 __all__ = [
     "IDENTIFIERS",
-    "IdentifiedItem",
+    "RawIdentification",
     "Identifier",
     "build_item_id",
     "command",

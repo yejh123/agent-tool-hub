@@ -18,7 +18,7 @@ from agent_tool_hub.config import (
     MCP_SIGNAL_KEYWORDS,
     MCP_SKIP_TREE_PREFIXES,
 )
-from agent_tool_hub.identify.base import IdentifiedItem
+from agent_tool_hub.identify.base import RawIdentification
 from agent_tool_hub.models import RepoMetadata
 
 _MANIFEST_RE = re.compile(MCP_SERVER_MANIFEST_RE)
@@ -74,10 +74,10 @@ def _should_reject(repo: RepoMetadata) -> bool:
     return False
 
 
-def _scan_tree(tree: list[dict], repo: RepoMetadata) -> list[IdentifiedItem]:
+def _scan_tree(tree: list[dict], repo: RepoMetadata) -> list[RawIdentification]:
     """Path A: scan tree for monorepo server directories."""
     strong_signal = _has_strong_server_signal(repo=repo)
-    found: list[IdentifiedItem] = []
+    found: list[RawIdentification] = []
     seen_dirs: set[str] = set()
 
     for entry in tree:
@@ -116,25 +116,25 @@ def _scan_tree(tree: list[dict], repo: RepoMetadata) -> list[IdentifiedItem]:
         name = server_dir
         desc = repo.description or f"{name} MCP server"
         found.append(
-            IdentifiedItem(path_in_repo=full_dir, name=name, description=desc)
+            RawIdentification(path_in_repo=full_dir, name=name, description=desc)
         )
 
     return found
 
 
-def _keyword_fallback(repo: RepoMetadata) -> list[IdentifiedItem]:
+def _keyword_fallback(repo: RepoMetadata) -> list[RawIdentification]:
     """Path C: accept standalone repos whose metadata mentions MCP server keywords."""
     haystack = _build_haystack(repo=repo)
     if not any(kw in haystack for kw in MCP_SERVER_KEYWORDS):
         return []
     name = repo.name or repo.full_name.split("/")[-1]
     desc = repo.description or f"{name} MCP server"
-    return [IdentifiedItem(path_in_repo=None, name=name, description=desc)]
+    return [RawIdentification(path_in_repo=None, name=name, description=desc)]
 
 
 def identify(
     tree: list[dict], repo: RepoMetadata, subpath: str | None,
-) -> list[IdentifiedItem]:
+) -> list[RawIdentification]:
     """Detect MCP servers via rejection gate, tree scanning, and keyword fallback.
 
     Path B (subpath) bypasses the rejection gate — awesome links are trusted.
@@ -145,7 +145,7 @@ def identify(
     if subpath:
         name = subpath.split("/")[-1] or repo.name or repo.full_name.split("/")[-1]
         desc = repo.description or f"{name} MCP server at {subpath}"
-        return [IdentifiedItem(path_in_repo=subpath, name=name, description=desc)]
+        return [RawIdentification(path_in_repo=subpath, name=name, description=desc)]
 
     # Rejection gate
     if _should_reject(repo=repo):

@@ -3,20 +3,20 @@
 import re
 
 from agent_tool_hub.config import SKILL_PATH_RE
-from agent_tool_hub.identify.base import IdentifiedItem, within_subpath
+from agent_tool_hub.identify.base import RawIdentification, within_subpath
 from agent_tool_hub.models import RepoMetadata
 
 _SKILL_RE = re.compile(SKILL_PATH_RE, re.IGNORECASE)
 
 
-def identify(tree: list[dict], repo: RepoMetadata, subpath: str | None) -> list[IdentifiedItem]:
+def identify(tree: list[dict], repo: RepoMetadata, subpath: str | None) -> list[RawIdentification]:
     """Return one item per ``skills?/<name>/SKILL.md`` directory.
 
     Deduplicated by parent directory so a skill with many helper files
     still counts as one.
     """
     seen_dirs: set[str] = set()
-    out: list[IdentifiedItem] = []
+    out: list[RawIdentification] = []
     for entry in tree:
         path = entry.get("path", "")
         if not within_subpath(path=path, subpath=subpath):
@@ -31,5 +31,5 @@ def identify(tree: list[dict], repo: RepoMetadata, subpath: str | None) -> list[
         seen_dirs.add(parent)
         name = match.group(1)
         desc = repo.description or f"{name} skill from {repo.full_name}"
-        out.append(IdentifiedItem(path_in_repo=parent, name=name, description=desc))
+        out.append(RawIdentification(path_in_repo=parent, name=name, description=desc))
     return out

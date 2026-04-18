@@ -75,9 +75,10 @@ class AgentExtensionItem(BaseModel):
     quality_score: float = Field(default=0.0, description="Weighted composite score 0-100")
 
     # Metadata and validation
-    frontmatter: dict[str, str] = Field(
+    item_metadata: dict[str, str] = Field(
         default_factory=dict,
-        description="All key-value pairs from the item's metadata file (frontmatter/JSON/TOML)",
+        description="All key-value pairs parsed from the item's primary metadata file "
+        "(YAML frontmatter for markdown-based types; JSON/TOML for plugin/mcp_server)",
     )
     is_valid: bool = Field(
         default=True, description="Whether the item passes per-type validation rules"

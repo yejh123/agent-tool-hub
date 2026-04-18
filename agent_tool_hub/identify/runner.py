@@ -2,7 +2,7 @@
 
 from agent_tool_hub.fetch.shared_cache import SharedCache
 from agent_tool_hub.identify import command, hook, mcp_server, plugin, skill, subagent
-from agent_tool_hub.identify.base import IdentifiedItem, Identifier, build_item_id
+from agent_tool_hub.identify.base import Identifier, RawIdentification, build_item_id
 from agent_tool_hub.identify.plugin import identify_with_marketplace
 from agent_tool_hub.models import AgentExtensionItem, AgentExtensionType, RepoMetadata
 from agent_tool_hub.seeds import Seeds
@@ -27,13 +27,13 @@ def _source_url(repo: RepoMetadata, path: str | None) -> str:
     return f"{repo.html_url}/tree/{repo.default_branch}/{path}"
 
 
-def _identified_to_agent_item(
+def _match_to_extension_item(
     item_type: AgentExtensionType,
-    identified: IdentifiedItem,
+    identified: RawIdentification,
     repo: RepoMetadata,
     identified_from: str,
 ) -> AgentExtensionItem:
-    """Convert an IdentifiedItem into a full AgentExtensionItem."""
+    """Convert an RawIdentification into a full AgentExtensionItem."""
     path = identified["path_in_repo"]
     slug = path or identified["name"]
     return AgentExtensionItem(
@@ -89,7 +89,7 @@ def identify_repo_items(
             continue
         for identified in identified_items:
             items.append(
-                _identified_to_agent_item(
+                _match_to_extension_item(
                     item_type=item_type,
                     identified=identified,
                     repo=repo,

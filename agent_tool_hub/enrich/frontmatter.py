@@ -258,7 +258,7 @@ async def enrich_item_descriptions(
         if not isinstance(fm, dict) or not fm:
             continue
         # Store all parsed metadata as flat string dict
-        item.frontmatter = {k: str(v).strip() for k, v in fm.items() if v is not None}
+        item.item_metadata = {k: str(v).strip() for k, v in fm.items() if v is not None}
         if item.item_type == AgentExtensionType.HOOK:
             name, desc = _extract_hook_desc(parsed=fm)
         else:

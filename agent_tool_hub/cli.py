@@ -117,12 +117,12 @@ def _print_type_stats(
     # -- Description coverage --
     has_desc = sum(1 for i in items if i.description)
     has_readme = sum(1 for i in items if i.readme_description)
-    has_fm = sum(1 for i in items if i.frontmatter)
+    has_fm = sum(1 for i in items if i.item_metadata)
     has_any = sum(1 for i in items if i.description or i.readme_description)
     click.echo("\n  Description Coverage")
     click.echo(_stat_line("per-item (metadata)", has_desc, total))
     click.echo(_stat_line("readme_description", has_readme, total))
-    click.echo(_stat_line("frontmatter populated", has_fm, total))
+    click.echo(_stat_line("item_metadata populated", has_fm, total))
     click.echo(_stat_line("any description", has_any, total))
 
     # -- Validation --

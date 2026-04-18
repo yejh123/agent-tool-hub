@@ -6,11 +6,11 @@ from typing import TypedDict
 from agent_tool_hub.models import RepoMetadata
 
 
-class IdentifiedItem(TypedDict):
+class RawIdentification(TypedDict):
     """Intermediate record produced by an identifier.
 
     These are later converted into full :class:`AgentExtensionItem`
-    records by :func:`agent_tool_hub.identify.runner._identified_to_agent_item`.
+    records by :func:`agent_tool_hub.identify.runner._match_to_extension_item`.
     """
 
     path_in_repo: str | None
@@ -18,11 +18,11 @@ class IdentifiedItem(TypedDict):
     description: str
 
 
-# An Identifier maps (tree, repo, subpath) to a list of IdentifiedItems.
+# An Identifier maps (tree, repo, subpath) to a list of RawIdentifications.
 # ``subpath`` comes from an awesome link's ``/tree/branch/<subpath>``
 # segment; when non-None, the identifier should restrict its search to
 # that subdirectory.
-Identifier = Callable[[list[dict], RepoMetadata, str | None], list[IdentifiedItem]]
+Identifier = Callable[[list[dict], RepoMetadata, str | None], list[RawIdentification]]
 
 
 def within_subpath(path: str, subpath: str | None) -> bool:

@@ -6,8 +6,8 @@ from agent_tool_hub.identify import (
     identify_repo_items,
     validate_seed_coverage,
 )
-from agent_tool_hub.identify.base import IdentifiedItem
-from agent_tool_hub.identify.runner import _identified_to_agent_item, _source_url
+from agent_tool_hub.identify.base import RawIdentification
+from agent_tool_hub.identify.runner import _match_to_extension_item, _source_url
 from agent_tool_hub.models import AgentExtensionItem, AgentExtensionType, RepoMetadata
 from agent_tool_hub.seeds import Seeds
 
@@ -61,12 +61,12 @@ def test_source_url_with_path():
 
 def test_to_agent_item_builds_correct_fields():
     repo = _repo()
-    identified = IdentifiedItem(
+    identified = RawIdentification(
         path_in_repo="skills/foo",
         name="foo",
         description="A skill",
     )
-    item = _identified_to_agent_item(
+    item = _match_to_extension_item(
         item_type=AgentExtensionType.SKILL,
         identified=identified,
         repo=repo,

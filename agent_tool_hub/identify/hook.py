@@ -3,15 +3,15 @@
 import re
 
 from agent_tool_hub.config import HOOK_KEYWORDS, HOOK_MANIFEST_RE
-from agent_tool_hub.identify.base import IdentifiedItem, within_subpath
+from agent_tool_hub.identify.base import RawIdentification, within_subpath
 from agent_tool_hub.models import RepoMetadata
 
 _HOOK_RE = re.compile(HOOK_MANIFEST_RE, re.IGNORECASE)
 
 
-def _scan_tree(tree: list[dict], subpath: str | None) -> list[IdentifiedItem]:
+def _scan_tree(tree: list[dict], subpath: str | None) -> list[RawIdentification]:
     """Find hooks/hooks.json files in the tree and emit per-directory items."""
-    found: list[IdentifiedItem] = []
+    found: list[RawIdentification] = []
     seen_dirs: set[str] = set()
     for entry in tree:
         path = entry.get("path", "")
@@ -25,7 +25,7 @@ def _scan_tree(tree: list[dict], subpath: str | None) -> list[IdentifiedItem]:
         seen_dirs.add(parent_dir)
         hook_name = parent_dir.split("/")[-1] if "/" in parent_dir else parent_dir
         found.append(
-            IdentifiedItem(
+            RawIdentification(
                 path_in_repo=parent_dir,
                 name=hook_name,
                 description=f"Hook configuration at {parent_dir}",
@@ -34,7 +34,7 @@ def _scan_tree(tree: list[dict], subpath: str | None) -> list[IdentifiedItem]:
     return found
 
 
-def _keyword_fallback(repo: RepoMetadata) -> list[IdentifiedItem]:
+def _keyword_fallback(repo: RepoMetadata) -> list[RawIdentification]:
     """Emit a single repo-level item when name/description/topics mention hooks."""
     haystack = " ".join(
         [repo.name or "", repo.description or "", " ".join(repo.topics or [])]
@@ -43,10 +43,10 @@ def _keyword_fallback(repo: RepoMetadata) -> list[IdentifiedItem]:
         return []
     name = repo.name or repo.full_name.split("/")[-1]
     desc = repo.description or f"{name} hooks repo"
-    return [IdentifiedItem(path_in_repo=None, name=name, description=desc)]
+    return [RawIdentification(path_in_repo=None, name=name, description=desc)]
 
 
-def identify(tree: list[dict], repo: RepoMetadata, subpath: str | None) -> list[IdentifiedItem]:
+def identify(tree: list[dict], repo: RepoMetadata, subpath: str | None) -> list[RawIdentification]:
     """Detect hooks via tree scanning with keyword fallback.
 
     1. Scan tree for hooks/hooks.json paths → per-directory items
