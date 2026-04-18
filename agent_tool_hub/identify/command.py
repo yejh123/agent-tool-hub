@@ -24,7 +24,9 @@ def identify(tree: list[dict], repo: RepoMetadata, subpath: str | None) -> list[
         match = _COMMAND_RE.match(path)
         if not match:
             continue
-        name = match.group(1)
+        # Name is the last segment; the regex captures the part
+        # between ``commands?/`` and ``.md`` which may span folders.
+        name = match.group(1).rsplit("/", 1)[-1]
         if name.lower() in IDENTIFIER_EXCLUDED_NAMES:
             continue
         if path in seen:

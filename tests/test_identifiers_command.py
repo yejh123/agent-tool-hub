@@ -39,6 +39,12 @@ def test_excludes_readme_in_commands():
     assert names == ["foo"]
 
 
-def test_no_nested_commands():
-    # Pattern matches only single-file, not a sub-dir
-    assert identify(_tree(["commands/deploy/extra.md"]), _repo(), None) == []
+def test_matches_nested_command():
+    """Commands may live under category folders, e.g. commands/deploy/extra.md.
+
+    The name is the leaf filename (sans .md); path_in_repo is the full path.
+    """
+    items = identify(_tree(["commands/deploy/extra.md"]), _repo(), None)
+    assert len(items) == 1
+    assert items[0]["name"] == "extra"
+    assert items[0]["path_in_repo"] == "commands/deploy/extra.md"

@@ -10,8 +10,10 @@ _SKILL_RE = re.compile(SKILL_PATH_RE, re.IGNORECASE)
 
 
 def identify(tree: list[dict], repo: RepoMetadata, subpath: str | None) -> list[RawIdentification]:
-    """Return one item per ``skills?/<name>/SKILL.md`` directory.
+    """Return one item per ``skills?/<...>/<name>/SKILL.md`` directory.
 
+    The skill name is the last path segment before ``SKILL.md`` (so
+    ``skills/collab/brainstorming/SKILL.md`` yields name ``brainstorming``).
     Deduplicated by parent directory so a skill with many helper files
     still counts as one.
     """
@@ -29,7 +31,8 @@ def identify(tree: list[dict], repo: RepoMetadata, subpath: str | None) -> list[
         if parent in seen_dirs:
             continue
         seen_dirs.add(parent)
-        name = match.group(1)
+        # Name is the last segment of the captured ``<...>/<name>`` path.
+        name = match.group(1).rsplit("/", 1)[-1]
         desc = repo.description or f"{name} skill from {repo.full_name}"
         out.append(RawIdentification(path_in_repo=parent, name=name, description=desc))
     return out

@@ -73,10 +73,25 @@ def test_subpath_restriction():
     assert names == ["a"]
 
 
-def test_ignores_non_standard_nesting():
-    tree = _tree(["skills/deep/nested/SKILL.md"])
-    # Spec regex requires exactly one path segment between skills/ and SKILL.md
-    assert identify(tree, _repo(), None) == []
+def test_matches_nested_skill_dir():
+    """Skills may live under category folders, e.g. skills/research/foo/SKILL.md.
+
+    The name is the leaf directory; the path_in_repo is the full parent dir.
+    """
+    tree = _tree(["skills/research/tracing-knowledge/SKILL.md"])
+    items = identify(tree, _repo(), None)
+    assert len(items) == 1
+    assert items[0]["name"] == "tracing-knowledge"
+    assert items[0]["path_in_repo"] == "skills/research/tracing-knowledge"
+
+
+def test_matches_deeply_nested_skill_dir():
+    """Arbitrary depth is allowed under skills/."""
+    tree = _tree(["skills/a/b/c/d/SKILL.md"])
+    items = identify(tree, _repo(), None)
+    assert len(items) == 1
+    assert items[0]["name"] == "d"
+    assert items[0]["path_in_repo"] == "skills/a/b/c/d"
 
 
 def test_description_falls_back_when_repo_desc_empty():

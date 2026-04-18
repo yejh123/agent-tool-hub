@@ -122,9 +122,9 @@ class PipelineConfig(BaseModel):
 DEAD_LINK_TTL_DAYS = 14
 
 # Identifier path patterns (raw regex strings, compiled in identifiers/*)
-SKILL_PATH_RE = r"^(?:.+/)?skills?/([^/]+)/SKILL\.md$"
-SUBAGENT_PATH_RE = r"^(?:.+/)?agents?/([^/]+)\.md$"
-COMMAND_PATH_RE = r"^(?:.+/)?commands?/([^/]+)\.md$"
+SKILL_PATH_RE = r"^(?:.+/)?skills?/(.+)/SKILL\.md$"
+SUBAGENT_PATH_RE = r"^(?:.+/)?agents?/(.+)\.md$"
+COMMAND_PATH_RE = r"^(?:.+/)?commands?/(.+)\.md$"
 PLUGIN_MANIFEST_PATH_RE = r"^(?:(.+)/)?\.claude-plugin/plugin\.json$"
 MARKETPLACE_PATH_RE = r"^(?:(.+)/)?\.claude-plugin/marketplace\.json$"
 HOOK_MANIFEST_RE = r"^(?:.+/)?hooks?/hooks\.json$"
