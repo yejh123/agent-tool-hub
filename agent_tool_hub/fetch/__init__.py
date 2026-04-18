@@ -7,7 +7,11 @@ from agent_tool_hub.fetch.awesome_readmes import (
     fetch_awesome_readmes,
     save_links_checkpoint,
 )
-from agent_tool_hub.fetch.clones import LocalRepoStore, clone_repos_parallel
+from agent_tool_hub.fetch.clones import (
+    LocalRepoStore,
+    clone_repos_parallel,
+    scan_existing_clones,
+)
 from agent_tool_hub.fetch.fetcher import fetch_shared_content
 from agent_tool_hub.fetch.marketplaces import fetch_marketplace_files
 from agent_tool_hub.fetch.repo_metadata import fetch_repo_metadata
@@ -27,4 +31,5 @@ __all__ = [
     "fetch_repo_trees",
     "fetch_shared_content",
     "save_links_checkpoint",
+    "scan_existing_clones",
 ]

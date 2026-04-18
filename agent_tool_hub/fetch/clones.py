@@ -105,6 +105,49 @@ class LocalRepoStore:
         return entries
 
 
+def scan_existing_clones(
+    base_dir: Path,
+    ttl_hours: int = 24,
+) -> LocalRepoStore:
+    """Walk ``base_dir/{owner}/{repo}`` and register clones still in TTL.
+
+    Used at pipeline startup to reuse clones from a previous run before
+    tree-fetch or enrich phases start — so those phases can read locally
+    instead of calling the API.
+    """
+    store = LocalRepoStore(base_dir=base_dir)
+    if not base_dir.is_dir():
+        return store
+
+    ttl_seconds = ttl_hours * 3600
+    now = time.time()
+    fresh = 0
+    stale = 0
+    for owner_dir in base_dir.iterdir():
+        if not owner_dir.is_dir():
+            continue
+        for repo_dir in owner_dir.iterdir():
+            if not repo_dir.is_dir():
+                continue
+            index_path = repo_dir / _INDEX_FILENAME
+            if not index_path.is_file():
+                continue
+            try:
+                meta = json.loads(index_path.read_text(encoding="utf-8"))
+                age = now - float(meta.get("cloned_at", 0))
+            except (json.JSONDecodeError, ValueError, OSError):
+                continue
+            if age >= ttl_seconds:
+                stale += 1
+                continue
+            slug = f"{owner_dir.name}/{repo_dir.name}"
+            store.register(slug=slug, local_path=repo_dir)
+            fresh += 1
+    if fresh or stale:
+        logger.info(f"scanned existing clones in {base_dir}: fresh={fresh}, stale={stale}")
+    return store
+
+
 async def _run_git(args: list[str], cwd: Path | None = None) -> tuple[int, str]:
     """Run a git subprocess, returning (returncode, combined_output)."""
     proc = await asyncio.create_subprocess_exec(

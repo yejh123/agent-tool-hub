@@ -1,10 +1,12 @@
 """Tests for agent_tool_hub.fetch.clones.LocalRepoStore."""
 
+import json
+import time
 from pathlib import Path
 
 import pytest
 
-from agent_tool_hub.fetch.clones import LocalRepoStore
+from agent_tool_hub.fetch.clones import LocalRepoStore, scan_existing_clones
 
 
 @pytest.fixture
@@ -114,3 +116,40 @@ def test_registered_slugs_returns_all(store: LocalRepoStore, tmp_path: Path):
     store.register(slug="c/d", local_path=tmp_path / "c/d")
 
     assert set(store.registered_slugs()) == {"a/b", "c/d"}
+
+
+def _write_index(repo_dir: Path, cloned_at: float, slug: str, branch: str = "main") -> None:
+    idx = repo_dir / "index.json"
+    idx.write_text(
+        json.dumps({"slug": slug, "branch": branch, "cloned_at": cloned_at}),
+        encoding="utf-8",
+    )
+
+
+def test_scan_existing_clones_registers_fresh_only(tmp_path: Path):
+    now = time.time()
+    # Fresh clone (age 1 hour)
+    _populate_fake_clone(tmp_path, "owner/fresh", {"README.md": "hi"})
+    _write_index(tmp_path / "owner/fresh", cloned_at=now - 3600, slug="owner/fresh")
+    # Stale clone (age 48 hours; TTL default 24h)
+    _populate_fake_clone(tmp_path, "owner/stale", {"README.md": "old"})
+    _write_index(tmp_path / "owner/stale", cloned_at=now - 48 * 3600, slug="owner/stale")
+
+    store = scan_existing_clones(base_dir=tmp_path, ttl_hours=24)
+
+    assert "owner/fresh" in store.registered_slugs()
+    assert "owner/stale" not in store.registered_slugs()
+
+
+def test_scan_existing_clones_ignores_dir_without_index(tmp_path: Path):
+    _populate_fake_clone(tmp_path, "owner/noindex", {"README.md": "hi"})
+    # No index.json written
+
+    store = scan_existing_clones(base_dir=tmp_path, ttl_hours=24)
+    assert store.registered_slugs() == []
+
+
+def test_scan_existing_clones_returns_empty_for_missing_base_dir(tmp_path: Path):
+    missing = tmp_path / "does-not-exist"
+    store = scan_existing_clones(base_dir=missing, ttl_hours=24)
+    assert store.registered_slugs() == []
