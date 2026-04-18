@@ -29,3 +29,25 @@ def test_atomic_write_writes_utf8(tmp_path: Path):
     target = tmp_path / "unicode.txt"
     atomic_write_text(path=target, content="héllo 🌍")
     assert target.read_text(encoding="utf-8") == "héllo 🌍"
+
+
+def test_atomic_write_replaces_lone_surrogates(tmp_path: Path):
+    """Lone surrogate code points (invalid UTF-8) must not crash the write.
+
+    PyYAML can emit these from upstream frontmatter; strict encoding
+    would raise UnicodeEncodeError and kill the whole pipeline over
+    one bad item.
+    """
+    target = tmp_path / "surrogate.txt"
+    # \uD83D is the high surrogate of the emoji 🌍 — without its low
+    # partner this is an invalid UTF-8 code point.
+    bad = "prefix\uD83Dsuffix"
+    atomic_write_text(path=target, content=bad)
+    # File should exist and read back as valid UTF-8 (with ASCII `?`
+    # substituted where the lone surrogate used to be — that's how
+    # Python's ``str.encode("utf-8", errors="replace")`` handles
+    # unencodable code points).
+    got = target.read_text(encoding="utf-8")
+    assert "prefix" in got
+    assert "suffix" in got
+    assert "?" in got
