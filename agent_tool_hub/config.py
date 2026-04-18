@@ -85,6 +85,12 @@ DEFAULT_OUTPUT_DIR = Path("output")
 DEFAULT_CACHE_DIR = Path(".cache")
 DEFAULT_SHARED_CACHE_SUBDIR = "_shared"
 DEFAULT_CLONE_SUBDIR = "clones"
+
+
+def clone_base_dir(cache_dir: Path) -> Path:
+    """Location of local git clones: ``{cache_dir}/_shared/clones``."""
+    return cache_dir / DEFAULT_SHARED_CACHE_SUBDIR / DEFAULT_CLONE_SUBDIR
+
 DEFAULT_CACHE_TTL_HOURS = 24
 DEFAULT_CLONE_PARALLEL = 20
 

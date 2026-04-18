@@ -4,9 +4,9 @@ import httpx
 
 from agent_tool_hub.checkpoint import PipelineCheckpoint
 from agent_tool_hub.config import (
-    DEFAULT_CLONE_SUBDIR,
     DEFAULT_SHARED_CACHE_SUBDIR,
     PipelineConfig,
+    clone_base_dir,
 )
 from agent_tool_hub.fetch.awesome_readmes import (
     extract_links_from_readmes,
@@ -75,7 +75,7 @@ async def fetch_shared_content(
     local_store = None
     if config.use_clones:
         local_store = scan_existing_clones(
-            base_dir=config.cache_dir / DEFAULT_SHARED_CACHE_SUBDIR / DEFAULT_CLONE_SUBDIR,
+            base_dir=clone_base_dir(config.cache_dir),
             ttl_hours=config.ttl_hours,
         )
 

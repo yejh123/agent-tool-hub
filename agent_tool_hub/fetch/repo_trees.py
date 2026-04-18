@@ -39,48 +39,42 @@ async def fetch_repo_trees(
     being raised, and are left out of ``dead_links`` here — callers
     should drop slugs for which the metadata fetch already failed.
     """
-    if no_cache:
-        cached: dict[str, list[dict]] = {}
-    else:
-        cached = checkpoint.load_partial(_TREES_PHASE)
+    # Source 1 of 3: checkpoint cache.
+    results: dict[str, list[dict]] = (
+        {} if no_cache else checkpoint.load_partial(_TREES_PHASE).copy()
+    )
+    from_cache = sum(1 for s in slugs if s in results)
 
-    pending = [slug for slug in slugs if slug not in cached]
-    if not pending:
-        logger.info(f"Trees: all {len(slugs)} already cached")
-        return {slug: cached.get(slug, []) for slug in slugs}
-
-    # First pass: resolve locally where possible.
-    results = cached.copy()
-    api_pending: list[str] = []
-    local_hits = 0
-    if local_store is not None:
-        for slug in pending:
+    # Source 2 of 3: local clone store (if provided).
+    from_local = 0
+    api_todo: list[str] = []
+    for slug in slugs:
+        if slug in results:
+            continue
+        if local_store is not None:
             tree = local_store.scan_tree(slug=slug)
             if tree is not None:
                 results[slug] = tree
-                local_hits += 1
-            else:
-                api_pending.append(slug)
-        if local_hits:
-            logger.info(f"Trees: {local_hits} resolved from local clones")
-    else:
-        api_pending = pending
+                from_local += 1
+                continue
+        api_todo.append(slug)
 
-    if not api_pending:
-        checkpoint.save(phase=_TREES_PHASE, data=results)
-        return {slug: results.get(slug, []) for slug in slugs}
+    # Source 3 of 3: GitHub API.
+    logger.info(
+        f"Trees: {from_cache} cached, {from_local} from local clones, "
+        f"{len(api_todo)} to fetch via API"
+    )
 
-    logger.info(f"Fetching git trees for {len(api_pending)} repos via API")
+    if api_todo:
+        async def _one(slug: str) -> tuple[str, list[dict]]:
+            tree = await gh.fetch_tree(full_name=slug, client=client)
+            return slug, tree or []
 
-    async def _one(slug: str) -> tuple[str, list[dict]]:
-        tree = await gh.fetch_tree(full_name=slug, client=client)
-        return slug, tree or []
-
-    tasks = [_one(slug) for slug in api_pending]
-    for coro in tqdm(asyncio.as_completed(tasks), total=len(tasks), desc="git trees"):
-        slug, tree = await coro
-        results[slug] = tree
-        checkpoint.save_partial(phase=_TREES_PHASE, partial_data=results)
+        tasks = [_one(slug) for slug in api_todo]
+        for coro in tqdm(asyncio.as_completed(tasks), total=len(tasks), desc="git trees"):
+            slug, tree = await coro
+            results[slug] = tree
+            checkpoint.save_partial(phase=_TREES_PHASE, partial_data=results)
 
     checkpoint.save(phase=_TREES_PHASE, data=results)
     return {slug: results.get(slug, []) for slug in slugs}

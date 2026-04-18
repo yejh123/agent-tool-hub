@@ -135,7 +135,8 @@ def scan_existing_clones(
             try:
                 meta = json.loads(index_path.read_text(encoding="utf-8"))
                 age = now - float(meta.get("cloned_at", 0))
-            except (json.JSONDecodeError, ValueError, OSError):
+            except (json.JSONDecodeError, ValueError, OSError) as exc:
+                logger.debug(f"skipping unreadable clone index {index_path}: {exc}")
                 continue
             if age >= ttl_seconds:
                 stale += 1
@@ -143,8 +144,7 @@ def scan_existing_clones(
             slug = f"{owner_dir.name}/{repo_dir.name}"
             store.register(slug=slug, local_path=repo_dir)
             fresh += 1
-    if fresh or stale:
-        logger.info(f"scanned existing clones in {base_dir}: fresh={fresh}, stale={stale}")
+    logger.info(f"scanned existing clones in {base_dir}: fresh={fresh}, stale={stale}")
     return store
 
 

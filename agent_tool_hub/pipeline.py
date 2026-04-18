@@ -11,11 +11,7 @@ import httpx
 
 from agent_tool_hub.catalog_writer import write_catalog
 from agent_tool_hub.checkpoint import PipelineCheckpoint
-from agent_tool_hub.config import (
-    DEFAULT_CLONE_SUBDIR,
-    DEFAULT_SHARED_CACHE_SUBDIR,
-    PipelineConfig,
-)
+from agent_tool_hub.config import PipelineConfig, clone_base_dir
 from agent_tool_hub.dedup import deduplicate
 from agent_tool_hub.enrich import (
     enrich_github_counts,
@@ -74,7 +70,7 @@ async def build_catalogs(
             shared.local_store = await clone_repos_parallel(
                 slugs=slugs_with_items,
                 repos=shared.repos,
-                base_dir=config.cache_dir / DEFAULT_SHARED_CACHE_SUBDIR / DEFAULT_CLONE_SUBDIR,
+                base_dir=clone_base_dir(config.cache_dir),
                 max_parallel=config.clone_parallel,
                 ttl_hours=config.ttl_hours,
             )
