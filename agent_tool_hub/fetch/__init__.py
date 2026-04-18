@@ -7,6 +7,7 @@ from agent_tool_hub.fetch.awesome_readmes import (
     fetch_awesome_readmes,
     save_links_checkpoint,
 )
+from agent_tool_hub.fetch.clones import LocalRepoStore, clone_repos_parallel
 from agent_tool_hub.fetch.fetcher import fetch_shared_content
 from agent_tool_hub.fetch.marketplaces import fetch_marketplace_files
 from agent_tool_hub.fetch.repo_metadata import fetch_repo_metadata
@@ -15,7 +16,9 @@ from agent_tool_hub.fetch.shared_cache import SharedCache
 
 __all__ = [
     "AwesomeLink",
+    "LocalRepoStore",
     "SharedCache",
+    "clone_repos_parallel",
     "extract_github_links",
     "extract_links_from_readmes",
     "fetch_awesome_readmes",

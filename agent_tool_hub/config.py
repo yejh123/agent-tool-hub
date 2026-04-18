@@ -84,7 +84,9 @@ DEFAULT_SEEDS_PATH = Path("seeds/awesome-seeds.yaml")
 DEFAULT_OUTPUT_DIR = Path("output")
 DEFAULT_CACHE_DIR = Path(".cache")
 DEFAULT_SHARED_CACHE_SUBDIR = "_shared"
+DEFAULT_CLONE_SUBDIR = "clones"
 DEFAULT_CACHE_TTL_HOURS = 24
+DEFAULT_CLONE_PARALLEL = 20
 
 
 class PipelineConfig(BaseModel):
@@ -103,6 +105,16 @@ class PipelineConfig(BaseModel):
     )
     enrich_descriptions: bool = Field(
         default=True, description="Fetch per-item metadata to enrich descriptions"
+    )
+    use_clones: bool = Field(
+        default=False,
+        description="Clone repos that yielded items locally with git, then route "
+        "enrich file reads through the local clones (avoids GitHub API rate limits "
+        "at the cost of ~10-15 GB of disk for the full seed list)",
+    )
+    clone_parallel: int = Field(
+        default=DEFAULT_CLONE_PARALLEL,
+        description="Max concurrent git clone subprocesses when use_clones is True",
     )
 
 

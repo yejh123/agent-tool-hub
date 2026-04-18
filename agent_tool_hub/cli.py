@@ -82,6 +82,13 @@ def _shared_options(command: click.Command) -> click.Command:
             default=None,
             help="Write log output to this exact path instead of the default logs/ directory.",
         ),
+        click.option(
+            "--use-clones",
+            is_flag=True,
+            default=False,
+            help="Clone repos that yielded items locally (via git) and route enrichment "
+            "file reads through local clones. Uses ~10-15 GB disk; dodges API rate limits.",
+        ),
         click.option("-v", "--verbose", is_flag=True, default=False, help="Enable debug logging."),
     ]
     for option in reversed(options):
@@ -180,6 +187,7 @@ def build_catalog_cmd(
     verbose: bool,
     stats: bool,
     log_file: Path | None,
+    use_clones: bool,
 ) -> None:
     """Build a single <type> catalog."""
     setup_logging(verbose=verbose, log_dir=LOG_DIR, log_file=log_file)
@@ -190,6 +198,7 @@ def build_catalog_cmd(
         cache_dir=cache_dir,
         ttl_hours=cache_ttl,
         no_cache=no_cache,
+        use_clones=use_clones,
     )
     results = asyncio.run(build_catalogs(types=[selected], config=config))
     if stats:
@@ -207,6 +216,7 @@ def build_all_catalogs_cmd(
     verbose: bool,
     stats: bool,
     log_file: Path | None,
+    use_clones: bool,
 ) -> None:
     """Build catalogs for all six types in one shared-fetch run."""
     setup_logging(verbose=verbose, log_dir=LOG_DIR, log_file=log_file)
@@ -216,6 +226,7 @@ def build_all_catalogs_cmd(
         cache_dir=cache_dir,
         ttl_hours=cache_ttl,
         no_cache=no_cache,
+        use_clones=use_clones,
     )
     results = asyncio.run(build_catalogs(types=BUILDABLE_TYPES, config=config))
     if stats:

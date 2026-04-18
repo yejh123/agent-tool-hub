@@ -11,7 +11,11 @@ import httpx
 
 from agent_tool_hub.catalog_writer import write_catalog
 from agent_tool_hub.checkpoint import PipelineCheckpoint
-from agent_tool_hub.config import PipelineConfig
+from agent_tool_hub.config import (
+    DEFAULT_CLONE_SUBDIR,
+    DEFAULT_SHARED_CACHE_SUBDIR,
+    PipelineConfig,
+)
 from agent_tool_hub.dedup import deduplicate
 from agent_tool_hub.enrich import (
     enrich_github_counts,
@@ -20,6 +24,7 @@ from agent_tool_hub.enrich import (
 )
 from agent_tool_hub.fetch import (
     SharedCache,
+    clone_repos_parallel,
     fetch_marketplace_files,
     fetch_shared_content,
 )
@@ -64,6 +69,16 @@ async def build_catalogs(
         )
         validate_seed_coverage(seeds=seeds, items=all_items, types=types)
 
+        if config.use_clones:
+            slugs_with_items = sorted({i.repo_full_name for i in all_items})
+            shared.local_store = await clone_repos_parallel(
+                slugs=slugs_with_items,
+                repos=shared.repos,
+                base_dir=config.cache_dir / DEFAULT_SHARED_CACHE_SUBDIR / DEFAULT_CLONE_SUBDIR,
+                max_parallel=config.clone_parallel,
+                ttl_hours=config.ttl_hours,
+            )
+
         catalogs: dict[AgentExtensionType, list[AgentExtensionItem]] = {}
         for item_type in types:
             items_of_type = [i for i in all_items if i.item_type == item_type]
@@ -100,11 +115,21 @@ async def _build_catalog_for_type(
 
     if config.enrich_descriptions:
         items = await enrich_item_descriptions(
-            items=items, repos=shared.repos, gh=gh, client=client, checkpoint=checkpoint
+            items=items,
+            repos=shared.repos,
+            gh=gh,
+            client=client,
+            checkpoint=checkpoint,
+            local_store=shared.local_store,
         )
     items = await enrich_github_counts(items=items, gh=gh, client=client, checkpoint=checkpoint)
     items = await enrich_readme_descriptions(
-        items=items, repos=shared.repos, gh=gh, client=client, checkpoint=checkpoint
+        items=items,
+        repos=shared.repos,
+        gh=gh,
+        client=client,
+        checkpoint=checkpoint,
+        local_store=shared.local_store,
     )
     items = validate_items(items=items)
     items = score_items(items)
