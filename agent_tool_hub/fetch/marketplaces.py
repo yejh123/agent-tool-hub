@@ -35,9 +35,13 @@ async def fetch_marketplace_files(
     async def _one(full_name: str, mkt_path: str) -> tuple[str, str, str | None]:
         repo = shared.repos.get(full_name)
         ref = repo.default_branch if repo else "main"
-        content = await gh.fetch_raw_file(
-            full_name=full_name, path=mkt_path, ref=ref, client=client
-        )
+        content: str | None = None
+        if shared.local_store is not None:
+            content = shared.local_store.read_file(slug=full_name, path=mkt_path)
+        if content is None:
+            content = await gh.fetch_raw_file(
+                full_name=full_name, path=mkt_path, ref=ref, client=client
+            )
         return full_name, mkt_path, content
 
     marketplace_files: dict[str, dict[str, str]] = {}

@@ -3,6 +3,7 @@
 from dataclasses import dataclass, field
 
 from agent_tool_hub.fetch.awesome_readmes import AwesomeLink
+from agent_tool_hub.fetch.clones import LocalRepoStore
 from agent_tool_hub.models import RepoMetadata
 
 
@@ -15,3 +16,4 @@ class SharedCache:
     links_by_source: dict[str, list[AwesomeLink]] = field(default_factory=dict)
     repos: dict[str, RepoMetadata] = field(default_factory=dict)
     trees: dict[str, list[dict]] = field(default_factory=dict)
+    local_store: LocalRepoStore | None = None

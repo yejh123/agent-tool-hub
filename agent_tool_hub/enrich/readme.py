@@ -2,6 +2,7 @@
 
 import asyncio
 import re
+from typing import TYPE_CHECKING
 
 import httpx
 
@@ -10,6 +11,9 @@ from agent_tool_hub.config import BATCH_SIZE
 from agent_tool_hub.github_client import GitHubClient
 from agent_tool_hub.models import AgentExtensionItem, RepoMetadata
 from agent_tool_hub.utils.logging import get_logger
+
+if TYPE_CHECKING:
+    from agent_tool_hub.fetch.clones import LocalRepoStore
 
 logger = get_logger(__name__)
 
@@ -64,6 +68,7 @@ async def enrich_readme_descriptions(
     gh: GitHubClient,
     client: httpx.AsyncClient,
     checkpoint: PipelineCheckpoint,
+    local_store: "LocalRepoStore | None" = None,
 ) -> list[AgentExtensionItem]:
     """Fetch the README under each item's source path and extract the first line.
 
@@ -71,6 +76,9 @@ async def enrich_readme_descriptions(
     For repo-level items (no path), fetches the repo root README.
     Dedupes by ``(repo_full_name, path_in_repo)`` so each README is
     fetched at most once.  Uses partial checkpoints for resumption.
+
+    If ``local_store`` is provided, file reads check it first; a miss
+    falls through to the GitHub API.
     """
     readme_cache: dict[str, str | None] = checkpoint.load_partial(_READ_ME_PHASE)
 
@@ -92,13 +100,26 @@ async def enrich_readme_descriptions(
             ref = repo.default_branch if repo else "main"
             if path:
                 for fname in _README_FILENAMES:
-                    text = await gh.fetch_raw_file(
-                        full_name=slug, path=f"{path}/{fname}", ref=ref, client=client
-                    )
+                    full_path = f"{path}/{fname}"
+                    text: str | None = None
+                    if local_store is not None:
+                        text = local_store.read_file(slug=slug, path=full_path)
+                    if text is None:
+                        text = await gh.fetch_raw_file(
+                            full_name=slug, path=full_path, ref=ref, client=client
+                        )
                     if text is not None:
                         return cache_key, extract_readme_description(readme_text=text)
                 return cache_key, None
-            text = await gh.fetch_readme(full_name=slug, client=client)
+            # Repo-level: try local first (root README), then API.
+            text = None
+            if local_store is not None:
+                for fname in _README_FILENAMES:
+                    text = local_store.read_file(slug=slug, path=fname)
+                    if text is not None:
+                        break
+            if text is None:
+                text = await gh.fetch_readme(full_name=slug, client=client)
             if text is None:
                 return cache_key, None
             return cache_key, extract_readme_description(readme_text=text)

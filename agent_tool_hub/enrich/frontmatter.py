@@ -20,6 +20,7 @@ import asyncio
 import json
 import re
 import tomllib
+from typing import TYPE_CHECKING
 
 import httpx
 import yaml
@@ -30,6 +31,9 @@ from agent_tool_hub.config import MAX_FRONTMATTER_NAME_LENGTH
 from agent_tool_hub.github_client import GitHubClient
 from agent_tool_hub.models import AgentExtensionItem, AgentExtensionType, RepoMetadata
 from agent_tool_hub.utils.logging import get_logger
+
+if TYPE_CHECKING:
+    from agent_tool_hub.fetch.clones import LocalRepoStore
 
 logger = get_logger(__name__)
 
@@ -207,6 +211,7 @@ async def enrich_item_descriptions(
     gh: GitHubClient,
     client: httpx.AsyncClient,
     checkpoint: PipelineCheckpoint,
+    local_store: "LocalRepoStore | None" = None,
 ) -> list[AgentExtensionItem]:
     """Fetch per-item markdown frontmatter and overwrite name/description.
 
@@ -214,6 +219,11 @@ async def enrich_item_descriptions(
     checkpoint partial cache keyed by ``item_id`` so interrupted runs
     resume cheaply and successive builds for different types skip work
     that's already done.
+
+    If ``local_store`` is provided, file reads check it first; a miss
+    falls through to the GitHub API (``gh.fetch_raw_file``). This lets
+    ``build --use-clones`` skip rate-limited API calls for the repos
+    that were cloned locally.
 
     Items whose primary markdown cannot be found, or whose frontmatter
     is absent/unparseable, retain the identifier-supplied name and
@@ -235,9 +245,13 @@ async def enrich_item_descriptions(
         repo = repos.get(item.repo_full_name)
         ref = repo.default_branch if repo else "main"
         for path in candidates:
-            text = await gh.fetch_raw_file(
-                full_name=item.repo_full_name, path=path, ref=ref, client=client
-            )
+            text: str | None = None
+            if local_store is not None:
+                text = local_store.read_file(slug=item.repo_full_name, path=path)
+            if text is None:
+                text = await gh.fetch_raw_file(
+                    full_name=item.repo_full_name, path=path, ref=ref, client=client
+                )
             if text is None:
                 continue
             parsed = _parse_metadata(text=text, path=path)
