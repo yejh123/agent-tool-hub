@@ -98,13 +98,17 @@ async def enrich_readme_descriptions(
         async def _fetch_one(cache_key: str, slug: str, path: str | None) -> tuple[str, str | None]:
             repo = repos.get(slug)
             ref = repo.default_branch if repo else "main"
+            # A registered clone is an authoritative snapshot of the
+            # repo's filesystem: if the file isn't there, don't ask the
+            # API. (If the slug isn't registered, fall back to API.)
+            slug_is_cloned = local_store is not None and slug in local_store
             if path:
                 for fname in _README_FILENAMES:
                     full_path = f"{path}/{fname}"
                     text: str | None = None
                     if local_store is not None:
                         text = local_store.read_file(slug=slug, path=full_path)
-                    if text is None:
+                    if text is None and not slug_is_cloned:
                         text = await gh.fetch_raw_file(
                             full_name=slug, path=full_path, ref=ref, client=client
                         )
@@ -118,7 +122,7 @@ async def enrich_readme_descriptions(
                     text = local_store.read_file(slug=slug, path=fname)
                     if text is not None:
                         break
-            if text is None:
+            if text is None and not slug_is_cloned:
                 text = await gh.fetch_readme(full_name=slug, client=client)
             if text is None:
                 return cache_key, None

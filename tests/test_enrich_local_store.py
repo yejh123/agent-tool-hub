@@ -80,12 +80,43 @@ async def test_enrich_item_descriptions_prefers_local_store(tmp_path: Path):
 
 
 @pytest.mark.asyncio
-async def test_enrich_item_descriptions_falls_back_to_api_when_local_miss(tmp_path: Path):
-    # Local store is registered but the SKILL.md is missing
+async def test_enrich_item_descriptions_does_not_api_when_slug_cloned_but_file_missing(
+    tmp_path: Path,
+):
+    """If the slug is in local_store, a local miss means 'file doesn't exist'.
+
+    Trust the clone; don't waste an API call double-checking. The item
+    description stays None.
+    """
     clone_dir = tmp_path / "owner/repo"
     clone_dir.mkdir(parents=True)
     store = LocalRepoStore(base_dir=tmp_path)
     store.register(slug="owner/repo", local_path=clone_dir)
+
+    gh = MagicMock()
+    gh.fetch_raw_file = AsyncMock(side_effect=AssertionError("API must not be called"))
+
+    async with httpx.AsyncClient() as client:
+        result = await enrich_item_descriptions(
+            items=[_skill_item()],
+            repos={"owner/repo": _repo()},
+            gh=gh,
+            client=client,
+            checkpoint=_checkpoint(),
+            local_store=store,
+        )
+
+    assert result[0].description is None
+    assert gh.fetch_raw_file.await_count == 0
+
+
+@pytest.mark.asyncio
+async def test_enrich_item_descriptions_falls_back_to_api_when_slug_unregistered(
+    tmp_path: Path,
+):
+    """When local_store exists but the slug isn't in it, hit the API."""
+    store = LocalRepoStore(base_dir=tmp_path)
+    # NOT registered: owner/repo
 
     gh = MagicMock()
     gh.fetch_raw_file = AsyncMock(
@@ -104,6 +135,34 @@ async def test_enrich_item_descriptions_falls_back_to_api_when_local_miss(tmp_pa
 
     assert result[0].description == "From API"
     assert gh.fetch_raw_file.await_count >= 1
+
+
+@pytest.mark.asyncio
+async def test_enrich_readme_descriptions_does_not_api_when_slug_cloned_but_missing(
+    tmp_path: Path,
+):
+    """Same contract for README enrichment: cloned slug + local miss = no API."""
+    clone_dir = tmp_path / "owner/repo"
+    clone_dir.mkdir(parents=True)
+    store = LocalRepoStore(base_dir=tmp_path)
+    store.register(slug="owner/repo", local_path=clone_dir)
+
+    gh = MagicMock()
+    gh.fetch_raw_file = AsyncMock(side_effect=AssertionError("API must not be called"))
+    gh.fetch_readme = AsyncMock(side_effect=AssertionError("API must not be called"))
+
+    async with httpx.AsyncClient() as client:
+        result = await enrich_readme_descriptions(
+            items=[_skill_item()],
+            repos={"owner/repo": _repo()},
+            gh=gh,
+            client=client,
+            checkpoint=_checkpoint(),
+            local_store=store,
+        )
+
+    assert result[0].readme_description is None
+    assert gh.fetch_raw_file.await_count == 0
 
 
 @pytest.mark.asyncio

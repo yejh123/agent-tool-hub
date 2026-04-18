@@ -53,6 +53,10 @@ class LocalRepoStore:
         """Return all slugs currently in the registry (sorted for determinism)."""
         return sorted(self._registry.keys())
 
+    def __contains__(self, slug: str) -> bool:
+        """Support ``slug in store`` for fast O(1) membership checks."""
+        return slug in self._registry
+
     def read_file(self, slug: str, path: str) -> str | None:
         """Return the file content under ``{clone_dir}/{path}`` or ``None``.
 

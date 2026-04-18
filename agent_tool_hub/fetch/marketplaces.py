@@ -36,9 +36,12 @@ async def fetch_marketplace_files(
         repo = shared.repos.get(full_name)
         ref = repo.default_branch if repo else "main"
         content: str | None = None
+        slug_is_cloned = (
+            shared.local_store is not None and full_name in shared.local_store
+        )
         if shared.local_store is not None:
             content = shared.local_store.read_file(slug=full_name, path=mkt_path)
-        if content is None:
+        if content is None and not slug_is_cloned:
             content = await gh.fetch_raw_file(
                 full_name=full_name, path=mkt_path, ref=ref, client=client
             )

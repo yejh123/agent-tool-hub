@@ -244,11 +244,15 @@ async def enrich_item_descriptions(
             return item.item_id, None
         repo = repos.get(item.repo_full_name)
         ref = repo.default_branch if repo else "main"
+        # A registered clone is an authoritative snapshot of the repo
+        # filesystem: if the metadata file isn't there, it isn't there.
+        # Don't second-guess a clone with an API call.
+        slug_is_cloned = local_store is not None and item.repo_full_name in local_store
         for path in candidates:
             text: str | None = None
             if local_store is not None:
                 text = local_store.read_file(slug=item.repo_full_name, path=path)
-            if text is None:
+            if text is None and not slug_is_cloned:
                 text = await gh.fetch_raw_file(
                     full_name=item.repo_full_name, path=path, ref=ref, client=client
                 )
